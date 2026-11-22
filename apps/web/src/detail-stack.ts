@@ -106,54 +106,133 @@ function cardListedParts(
   return [];
 }
 
+/** Records a grant chain never passes through: choices of their own. */
+const OPTION_TYPES = new Set([
+  "race",
+  "class",
+  "hybrid class",
+  "paragon path",
+  "epic destiny",
+  "theme",
+  "background",
+  "deity",
+]);
+
+/** Whether a grant's or choice's `requires` holds. */
+type GrantApplies = (requires: string | undefined) => boolean;
+
 /**
- * The feats and powers a trait or feature listed in a race's or class's
- * own card gives that race or class: what it grants, and the options of
- * its power choices among named powers (a cleric's Channel Divinity:
- * Divine Fortune or its alternate). A grant or choice for other classes
- * only (Channel Divinity's Divine Mettle, "requires" Paladin) or one
- * that waits on a later choice (a pact's boon) is left out; so are the
- * powers it only names for display, which list other classes' powers and
- * open power choices (a warpriest's level 1 daily options).
+ * A `requires` the inspected option meets by itself (its id or its parent
+ * class's), or none.
  */
-function listedPartOffers(
-  owner: ContentEntity,
-  part: ContentEntity,
-  references: ReadonlyMap<string, ContentEntity>,
-): readonly ContentEntity[] {
+function ownRequirement(owner: ContentEntity): GrantApplies {
   const own = new Set(
     [owner.id, contentSpecificValue(owner, "_ParentClass") ?? ""]
       .map(normalized)
       .filter(Boolean),
   );
-  // No requirement, or one this race or class meets by itself.
-  const applies = (requires: string | undefined) =>
+  return (requires) =>
     requires === undefined ||
     requires
       .split("|")
       .map(normalized)
       .some((id) => own.has(id));
-  const offered = (id: string) => {
-    const entity = references.get(normalized(id));
-    return entity !== undefined &&
-      ["feat", "power"].includes(normalized(entity.type))
-      ? [entity]
-      : [];
+}
+
+interface ChainedGrant {
+  readonly entity: ContentEntity;
+  /** The highest level a grant past the first names on the way. */
+  readonly level?: number;
+}
+
+/** The sub-features or child features a record lists as its options. */
+function childOptionIds(entity: ContentEntity): ReadonlySet<string> {
+  return new Set(
+    ["_PARSED_SUB_FEATURES", "_PARSED_CHILD_FEATURES"].flatMap((field) =>
+      (contentSpecificValue(entity, field) ?? "")
+        .split(",")
+        .map(normalized)
+        .filter(Boolean),
+    ),
+  );
+}
+
+const isFeatOrPower = (entity: ContentEntity) =>
+  ["feat", "power"].includes(normalized(entity.type));
+
+/**
+ * The feats and powers `start` grants, in rule order: directly, or through
+ * the records its grants pass through on the way (a paragon path's
+ * unlisted Call Bound Soul feature, an epic destiny feature's internal
+ * list of every racial encounter power), each at the highest level a grant
+ * past the first names (the first is the caller's, `grantedLevel`). With
+ * `namedChoices`, also the options of `start`'s own power choices among
+ * named powers (a cleric's Channel Divinity: Divine Fortune or its
+ * alternate). A grant or choice whose `requires` fails (Channel Divinity's
+ * Divine Mettle, "requires" Paladin), a choice waiting on a later pick (a
+ * pact's boon) and other options' records end the chain; a record is
+ * walked once, so a loop ends too. Powers named only for display (other
+ * classes' powers, open power choices) are never followed.
+ */
+function grantChain(
+  start: ContentEntity,
+  references: ReadonlyMap<string, ContentEntity>,
+  applies: GrantApplies,
+  { namedChoices = false }: { readonly namedChoices?: boolean } = {},
+): readonly ChainedGrant[] {
+  const found: ChainedGrant[] = [];
+  const visited = new Set([normalized(start.id)]);
+  const lookup = (id: string) => references.get(normalized(id));
+  const walk = (parent: ContentEntity, inherited: number | undefined) => {
+    // A record's alternatives (Nature's Aspect's three aspects) are its
+    // own card's options, not what it grants.
+    const alternatives = childOptionIds(parent);
+    for (const rule of parent.rules) {
+      if (!applies(grantAttribute(rule, "requires"))) continue;
+      const name = normalized(rule.name);
+      if (
+        name === "select" &&
+        namedChoices &&
+        parent === start &&
+        normalized(grantAttribute(rule, "type") ?? "") === "power"
+      ) {
+        // Only a choice among named powers, not a category ("$$CLASS,daily,1").
+        const ids = (grantAttribute(rule, "category") ?? "").split("|");
+        const options = ids.flatMap((id) => {
+          const option = lookup(id);
+          return option !== undefined && isFeatOrPower(option) ? [option] : [];
+        });
+        if (options.length === ids.length)
+          found.push(...options.map((entity) => ({ entity })));
+        continue;
+      }
+      if (name !== "grant") continue;
+      const target = lookup(grantAttribute(rule, "name") ?? "");
+      const id = normalized(target?.id ?? "");
+      if (target === undefined || visited.has(id) || alternatives.has(id))
+        continue;
+      visited.add(id);
+      const hop = parent === start ? undefined : grantedLevel(parent, target);
+      const level =
+        hop === undefined || inherited === undefined
+          ? (hop ?? inherited)
+          : Math.max(hop, inherited);
+      if (isFeatOrPower(target)) {
+        found.push({
+          entity: target,
+          ...(level === undefined ? {} : { level }),
+        });
+      } else if (
+        !OPTION_TYPES.has(normalized(target.type)) &&
+        !isItemEntity(target) &&
+        !isFamiliarEntity(target)
+      ) {
+        walk(target, parent === start ? grantedLevel(start, target) : level);
+      }
+    }
   };
-  return part.rules.flatMap((rule) => {
-    if (!applies(grantAttribute(rule, "requires"))) return [];
-    const name = normalized(rule.name);
-    if (name === "grant") return offered(grantAttribute(rule, "name") ?? "");
-    if (
-      name !== "select" ||
-      normalized(grantAttribute(rule, "type") ?? "") !== "power"
-    )
-      return [];
-    // Only a choice among named powers, not a category ("$$CLASS,daily,1").
-    const ids = (grantAttribute(rule, "category") ?? "").split("|");
-    const options = ids.flatMap(offered);
-    return options.length === ids.length ? options : [];
-  });
+  walk(start, undefined);
+  return found;
 }
 
 /**
@@ -344,6 +423,7 @@ export function detailStackEntries(
 ): readonly DetailStackEntry[] {
   const seen = new Set([normalized(root.id), ...[...exclude].map(normalized)]);
   const entries: DetailStackEntry[] = [];
+  const applies = ownRequirement(root);
   // A paragon path's own features are simply its benefits.
   const paths =
     normalized(root.type) === "paragon path"
@@ -359,21 +439,31 @@ export function detailStackEntries(
     // What the traits or features a race's or class's own card lists offer
     // (their powers) are the option's own benefits, at the level the trait
     // or feature gives them.
+    const technique = normalized(
+      movementTechniqueOf(owner, (id) => references.get(normalized(id)))?.id ??
+        "",
+    );
+    const chained = (from: ContentEntity, chain: readonly ChainedGrant[]) =>
+      chain.map(({ entity, level }) => ({
+        entity,
+        granted: true as const,
+        level: level ?? grantedLevel(from, entity),
+      }));
     const listed =
       depth === 0
         ? cardListedParts(owner, references).flatMap((part) => {
             seen.add(normalized(part.id));
-            return listedPartOffers(owner, part, references).map((entity) => ({
-              entity,
-              granted: true as const,
-              from: part,
-            }));
+            return chained(
+              part,
+              grantChain(part, references, applies, { namedChoices: true }),
+            );
           })
         : [];
     const children: readonly {
       readonly entity: ContentEntity;
       readonly granted?: true;
-      readonly from?: ContentEntity;
+      /** The level a listed part or a grant chain gives it at. */
+      readonly level?: number | undefined;
     }[] = [
       ...partDetailEntities(owner, references).map((entity) => ({ entity })),
       ...offeredDetailEntities(owner, references).map((entity) => ({
@@ -381,14 +471,25 @@ export function detailStackEntries(
         granted: true as const,
       })),
       ...listed,
+      // What the records its grants pass through give (Call Bound Soul's
+      // Bound Soul); what it grants directly is already offered above, and
+      // a full discipline's movement technique is part of its own card.
+      ...chained(
+        owner,
+        grantChain(owner, references, applies).filter(
+          ({ entity }) => normalized(entity.id) !== technique,
+        ),
+      ),
     ];
-    for (const { from, ...child } of children) {
+    for (const { level: givenLevel, ...child } of children) {
       const id = normalized(child.entity.id);
       if (seen.has(id)) continue;
       seen.add(id);
       // What a benefit offers comes with it, whatever its own level.
       const level =
-        depth === 0 ? grantedLevel(from ?? owner, child.entity) : ownerLevel;
+        depth === 0
+          ? (givenLevel ?? grantedLevel(owner, child.entity))
+          : ownerLevel;
       const path = depth === 0 ? (paths?.get(id) ?? undefined) : ownerPath;
       entries.push({
         ...child,

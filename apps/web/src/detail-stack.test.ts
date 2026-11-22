@@ -283,6 +283,84 @@ describe("detail stack", () => {
     expect(summary(paladin, references)).toEqual(["METTLE (granted)"]);
   });
 
+  it("follows grants through the records on the way, once each (Bound Soul, The Champion Returned)", () => {
+    const soul = entity("SOUL", "Power");
+    const callPower = entity("CALL_POWER", "Power");
+    // Not among the path's listed features; grants both powers.
+    const call = entity(
+      "CALL",
+      "Class Feature",
+      { _DisplayPowers: "CALL_POWER,SOUL" },
+      [["CALL_POWER"], ["SOUL"]],
+    );
+    const binder = entity("BINDER", "Paragon Path", { Powers: "CALL_POWER" }, [
+      ["CALL"],
+    ]);
+    expect(summary(binder, index(binder, call, callPower, soul))).toEqual([
+      "CALL_POWER (granted)",
+      "SOUL (granted)",
+    ]);
+
+    const quills = entity("QUILLS", "Power");
+    const fade = entity("FADE", "Power");
+    // Each names the other back.
+    const list = entity("LIST", "Internal", {}, [
+      ["QUILLS"],
+      ["FADE"],
+      ["MORE"],
+    ]);
+    const more = entity("MORE", "Internal", {}, [["LIST"], ["QUILLS"]]);
+    const returned = entity("RETURNED", "Class Feature", {}, [["LIST"]]);
+    const destiny = entity("DESTINY", "Epic Destiny", {
+      "Class Features": "RETURNED",
+    });
+    expect(
+      summary(destiny, index(destiny, returned, list, more, quills, fade)),
+    ).toEqual(["RETURNED", "QUILLS (granted)", "FADE (granted)"]);
+  });
+
+  it("ends a grant chain at other classes' grants, a record's alternatives and other options", () => {
+    const mettle = entity("METTLE", "Power");
+    const aspectPower = entity("ASPECT_POWER", "Power");
+    const classPower = entity("CLASS_POWER", "Power");
+    const ownPower = entity("OWN_POWER", "Power");
+    const aspect = entity("ASPECT", "Racial Trait", {}, [["ASPECT_POWER"]]);
+    // Nature's Aspect: its aspects are its options, though it grants them.
+    const natures = entity(
+      "NATURES",
+      "Racial Trait",
+      { _PARSED_CHILD_FEATURES: "ASPECT" },
+      [["ASPECT"]],
+    );
+    const otherClass = entity("OTHER_CLASS", "Class", {}, [["CLASS_POWER"]]);
+    const grants = entity("GRANTS", "Grants", {}, [
+      ["METTLE", "ID_PALADIN"],
+      ["OWN_POWER", "RACE"],
+      ["OTHER_CLASS"],
+    ]);
+    const trait = entity("TRAIT", "Racial Trait", {}, [["GRANTS"]]);
+    const race = entity("RACE", "Race", {
+      "Racial Traits": "TRAIT,NATURES",
+    });
+    expect(
+      summary(
+        race,
+        index(
+          race,
+          trait,
+          grants,
+          natures,
+          aspect,
+          aspectPower,
+          otherClass,
+          classPower,
+          mettle,
+          ownPower,
+        ),
+      ),
+    ).toEqual(["OWN_POWER (granted)"]);
+  });
+
   it("offers an item's conditionally granted powers, not associates", () => {
     const eyebite = entity("EYEBITE", "Power");
     const guard = entity("GUARD", "Associate");
@@ -373,6 +451,27 @@ describe("detail stack levels", () => {
       [12, ["UTILITY"]],
       [16, ["FAVOR"]],
       [20, ["DAILY"]],
+    ]);
+  });
+
+  it("files a power granted along a chain at the highest level on the way", () => {
+    const soul = entity("SOUL", "Power", { Level: "1" });
+    const call = levelled("CALL", "Class Feature", "11", {}, [["SOUL"]]);
+    const summon = entity("SUMMON", "Power");
+    const internal = withGrantLevels(entity("INTERNAL", "Internal"), {
+      SUMMON: "16",
+    });
+    const path = withGrantLevels(
+      entity("PATH", "Paragon Path", { Powers: "OTHER" }),
+      { CALL: "12", INTERNAL: "11" },
+    );
+    const other = entity("OTHER", "Power", { Level: "20" });
+    expect(
+      sections(path, index(path, call, soul, internal, summon, other)),
+    ).toEqual([
+      [12, ["SOUL"]],
+      [16, ["SUMMON"]],
+      [20, ["OTHER"]],
     ]);
   });
 
