@@ -24,6 +24,7 @@ import {
   isInternalChoiceType,
   matchingDeityAlignmentClasses,
   parseRules,
+  PERMISSION_REASONS,
   pointBuyCostToRaise,
   type AbilityScoreName,
   type SelectRule,
@@ -1866,8 +1867,26 @@ export function unavailablePresentation(reasons: readonly string[]): {
   return { label, description: description || label, status };
 }
 
+/**
+ * A candidate whose effect the character already has, and nothing else bars:
+ * a background's "X class skill" benefit for a skill that already is one
+ * (the engine's `already-class-skill`, D127). Listed like a skill trained
+ * elsewhere: a disabled row naming its source, never a pick.
+ */
+export function isCandidateAlreadyHad(candidate: CandidateDecision): boolean {
+  return (
+    candidate.reasons.includes("already-class-skill") &&
+    candidate.reasons.every(
+      (reason) =>
+        reason === "already-class-skill" || PERMISSION_REASONS.has(reason),
+    )
+  );
+}
+
 export function isCandidateSelectable(candidate: CandidateDecision): boolean {
-  return candidate.sourceEntitled !== false;
+  return (
+    candidate.sourceEntitled !== false && !isCandidateAlreadyHad(candidate)
+  );
 }
 
 export function isCandidateVisible(
@@ -1879,6 +1898,7 @@ export function isCandidateVisible(
   return (
     showAll ||
     candidate.eligible ||
+    isCandidateAlreadyHad(candidate) ||
     candidate.definitionId === selectedDefinitionId
   );
 }

@@ -603,15 +603,11 @@ describe("builder issue groups", () => {
       }),
     ]);
 
-    // A reason the engine raises no diagnostic for still lists, without the
-    // source reason.
+    // A redundant class-skill pick adds nothing beside the source issue.
     const redundant = unentitled(["source-unentitled", "already-class-skill"]);
     expect(redundant.errors).toHaveLength(1);
-    expect(redundant.houseRules).toEqual([
-      expect.objectContaining({
-        key: expect.stringMatching(/^selected-redundant:/),
-      }),
-    ]);
+    expect(redundant.houseRules).toEqual([]);
+    expect(redundant.warnings).toEqual([]);
   });
 
   it("lists a granted occurrence the campaign doesn't use by name", () => {
@@ -856,7 +852,7 @@ describe("builder issue groups", () => {
     expect(result.houseRules).toHaveLength(0);
   });
 
-  it("reports a redundant class-skill benefit as a house rule, not an error", () => {
+  it("loads a saved redundant class-skill benefit silently", () => {
     const result = builderIssueGroups({
       ...common,
       evaluation: evaluation({
@@ -896,14 +892,10 @@ describe("builder issue groups", () => {
       }),
     });
 
+    // Legacy saves it as rules-legal (D127): no issue of any kind.
     expect(result.errors).toHaveLength(0);
-    expect(result.houseRules).toEqual([
-      expect.objectContaining({
-        key: "selected-redundant:choice-1:selected",
-        kind: "house-rule",
-        target: { kind: "choice", choiceId: "choice-1" },
-      }),
-    ]);
+    expect(result.warnings).toHaveLength(0);
+    expect(result.houseRules).toEqual([]);
   });
 
   it("uses the selected replacement target's candidates when checking eligibility", () => {

@@ -104,7 +104,7 @@ import {
 
 /** Bump whenever EvaluationInput semantics or EvaluatedCharacter shape changes. */
 export const RULES_EVALUATION_CACHE_VERSION =
-  "evaluated-character-v130-2026-11-16-basic-attack-substitutes";
+  "evaluated-character-v131-2026-11-22-already-class-skill-sources";
 
 export interface CharacterOccurrence {
   readonly id: string;
@@ -200,6 +200,13 @@ export interface CandidateDecision {
    * Torag". Absent when the prerequisite is met directly.
    */
   readonly prerequisiteMetThrough?: readonly string[];
+  /**
+   * For an `already-class-skill` candidate: the definitions that already
+   * make its skill a class skill (the class, a hybrid class, or the element
+   * whose modify does, such as a racial trait), so the builder can say
+   * "Class skill — Skald". Absent when no single source is known.
+   */
+  readonly classSkillOf?: readonly string[];
 }
 
 export interface ActiveDefinitionMembership {
@@ -706,10 +713,17 @@ function dynamicCategories(
     const entity = index.get(occurrence.definitionId);
     if (entity === undefined) continue;
     const countsAsClass = field(entity, "CountsAsClass");
-    const baseClassId = field(entity, "_BaseClass");
+    const entityType = key(entity.type);
+    // Native CategoryOpt::Build (`-Module-.cs` ~30543-30564) adds each Class
+    // record's `_ParentClass` (the Skald's Bard, the Mage's Wizard) and each
+    // Hybrid Class's `_BaseClass` to the class list.
+    const baseClassId =
+      field(entity, "_BaseClass") ??
+      (entityType === "class"
+        ? field(entity, "_ParentClass")?.trim() || undefined
+        : undefined);
     const baseClass =
       baseClassId === undefined ? undefined : index.get(baseClassId);
-    const entityType = key(entity.type);
     const targets =
       entityType === "hybrid class"
         ? [
@@ -2356,6 +2370,8 @@ function evaluateCharacterInternal(
     input.candidateDetailReplacementChoiceIds ?? [],
   );
   const universalSkillIds = new Set<string>();
+  /** Skill ID -> the definitions whose modifies make it a class skill. */
+  const universalSkillSources = new Map<string, Set<string>>();
   for (const occurrence of occurrences) {
     const provider = index.get(occurrence.definitionId);
     if (provider === undefined) continue;
@@ -2378,22 +2394,53 @@ function evaluateCharacterInternal(
           rule.name === undefined ||
           key(candidate.name) === key(rule.name) ||
           key(candidate.id) === key(rule.name)
-        )
+        ) {
           universalSkillIds.add(key(candidate.id));
+          const sources =
+            universalSkillSources.get(key(candidate.id)) ?? new Set<string>();
+          sources.add(provider.id);
+          universalSkillSources.set(key(candidate.id), sources);
+        }
     }
   }
 
-  // A background benefit that only adds skills the character's class (or
-  // hybrid class) already lists as class skills would do nothing, so it is
-  // marked and left out of the default candidate list. A benefit with any
-  // other rule (a skill bonus, a language) still has an effect, so redundant
-  // class-skill grants alone never mark it.
+  // A choice whose only effect is to make skills class skills (a
+  // background's "X class skill" benefit) does nothing when each skill
+  // already is one: a skill of the character's class or hybrid class (its
+  // categories name the class, its `_ParentClass` or a hybrid's
+  // `_BaseClass`, as native CategoryMatch reads the class list), or one
+  // another element already makes a universal class skill (Sly Words'
+  // Bluff). Legacy offers it as an ordinary legal pick (BackgroundPage
+  // lists every legal Background Choice); the builder marks it
+  // already-class-skill instead, naming the class or element in
+  // `classSkillOf` (D127). A candidate with any other rule (a skill bonus, a
+  // language) still has an effect and is never marked.
   const classSkillValues = new Set([
     ...(expressionContext.dynamicCategories?.$$CLASS ?? []),
     ...(expressionContext.dynamicCategories?.$$HYBRID ?? []),
   ]);
-  const grantsExistingClassSkill = (candidate: ContentEntity): boolean => {
-    if (key(candidate.type) !== "background choice") return false;
+  const classSkillClasses = ownedDefinitions.flatMap((entity) => {
+    const type = key(entity.type);
+    if (type !== "class" && type !== "hybrid class") return [];
+    const base = [field(entity, "_ParentClass"), field(entity, "_BaseClass")]
+      .map((value) => value?.trim())
+      .filter((value): value is string => Boolean(value))
+      .map((value) => index.get(value) ?? index.find(value));
+    return [
+      {
+        id: entity.id,
+        values: new Set(
+          [entity, ...base]
+            .filter((value): value is ContentEntity => value !== undefined)
+            .map((value) => key(value.id)),
+        ),
+      },
+    ];
+  });
+  const existingClassSkillSources = (
+    candidate: ContentEntity,
+  ): readonly string[] | undefined => {
+    if (key(candidate.type) !== "background choice") return undefined;
     const rules = parseRules(candidate.id, candidate.rules);
     const grants = rules.flatMap((rule) =>
       rule.kind === "modify" &&
@@ -2402,22 +2449,34 @@ function evaluateCharacterInternal(
         ? [rule]
         : [],
     );
-    return (
-      grants.length > 0 &&
-      grants.length === rules.length &&
-      grants.every((rule) => {
-        const skill =
-          rule.name === undefined
-            ? undefined
-            : index.find(rule.name, rule.type ?? "Skill Training");
-        return (
-          skill !== undefined &&
-          skill.categories.some((category) =>
-            classSkillValues.has(key(category)),
-          )
-        );
-      })
-    );
+    if (grants.length === 0 || grants.length !== rules.length) return undefined;
+    const sources = new Set<string>();
+    for (const rule of grants) {
+      const skill =
+        rule.name === undefined
+          ? undefined
+          : index.find(rule.name, rule.type ?? "Skill Training");
+      if (skill === undefined) return undefined;
+      const categories = skill.categories.map(key);
+      const classes = classSkillClasses.filter(({ values }) =>
+        categories.some((category) => values.has(category)),
+      );
+      // Another element's modify counts; the candidate's own (its saved
+      // pick) does not.
+      const universal = [
+        ...(universalSkillSources.get(key(skill.id)) ?? []),
+      ].filter((id) => key(id) !== key(candidate.id));
+      if (
+        classes.length === 0 &&
+        universal.length === 0 &&
+        !categories.some((category) => classSkillValues.has(category)) &&
+        (field(skill, "UniversalClassSkill")?.length ?? 0) === 0
+      )
+        return undefined;
+      for (const { id } of classes) sources.add(id);
+      for (const id of universal) sources.add(id);
+    }
+    return [...sources];
   };
 
   /** Saved replacement picks whose provider rule is dormant (never held). */
@@ -2692,8 +2751,8 @@ function evaluateCharacterInternal(
       traceCondition("select-category", `${rule.type}|${rule.category}`, match);
       if (!match) reasons.push("category");
     }
-    if (grantsExistingClassSkill(candidate))
-      reasons.push("already-class-skill");
+    const classSkillOf = existingClassSkillSources(candidate);
+    if (classSkillOf !== undefined) reasons.push("already-class-skill");
     const membership = memberships.get(key(candidate.id));
     if (rule.existing && membership === undefined) reasons.push("existing");
     const permission = permissionReasons(candidate);
@@ -2711,6 +2770,9 @@ function evaluateCharacterInternal(
       activeOccurrenceIds: membership?.occurrenceIds ?? [],
       providerOccurrenceIds: membership?.providerOccurrenceIds ?? [],
       reasons,
+      ...(classSkillOf === undefined || classSkillOf.length === 0
+        ? {}
+        : { classSkillOf }),
     };
   };
   const candidatesFor = (

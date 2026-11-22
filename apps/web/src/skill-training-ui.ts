@@ -79,3 +79,33 @@ export function grantedSkillSource(
 export function grantedSkillStatus(source: { readonly name?: string }): string {
   return source.name === undefined ? "Trained" : `Trained — ${source.name}`;
 }
+
+/**
+ * A choice row's status when the pick would only make a skill a class skill
+ * it already is (`already-class-skill`, D127): "Class skill — Skald", naming
+ * the class, hybrid class or element (a racial trait such as Sly Words) the
+ * engine reports in `classSkillOf`, like a skill trained elsewhere.
+ */
+export function classSkillStatus(
+  candidate: CandidateDecision,
+  resolveEntity: (reference: string) => ContentEntity | undefined,
+): string {
+  const names = [
+    ...new Set(
+      (candidate.classSkillOf ?? []).flatMap((reference) => {
+        const entity = resolveEntity(reference);
+        if (entity === undefined) return [];
+        // A background benefit's own option ("Arcana" under Noble Scion)
+        // means nothing alone; it reads as the background benefit.
+        return [
+          key(entity.type) === "background choice"
+            ? "Background benefit"
+            : entity.name,
+        ];
+      }),
+    ),
+  ];
+  return names.length === 0
+    ? "Class skill"
+    : `Class skill — ${names.join(", ")}`;
+}

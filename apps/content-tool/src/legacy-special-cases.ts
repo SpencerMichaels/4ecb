@@ -206,7 +206,7 @@ export const LEGACY_SPECIAL_CASES: Readonly<Record<string, LegacySpecialCase>> =
     // --- D20RulesEngine: rules, categories and classes -------------------
     "CategoryOpt.Build": code(
       "Builds the dynamic $$ category sets: class and _ParentClass, hybrid _BaseClass, CountsAsClass, Diverse Study (ID_FMP_FEAT_651 -> ID_FMP_PSEUDO_CLASS_216), Seeker, Versatile Master and Paragon Multiclassing records by ID, and the 'PowersAsClass' text string's class.",
-      "rules-engine exceptions.ts EXCEPTION_IDS + evaluator category expansion. PowersAsClass (Level1Rules' Any Class, 42 other records: Knowledge of Ancient Lives, Witch, the level 5 Order Adept feature): evaluator powersAsClassCategoryValues joins each applicable textstring's class to $$CLASS/$$NOT_CLASS for Power candidates only, from the level its provider adds it (native builds the categories per choice level). D109: every value counts, where native keeps only the last (which would end the skill and Any Class powers)",
+      "rules-engine exceptions.ts EXCEPTION_IDS + evaluator category expansion (dynamicCategories: each Class's _ParentClass and each Hybrid Class's _BaseClass join $$CLASS, so a Skald's Bard-category skills are class skills). PowersAsClass (Level1Rules' Any Class, 42 other records: Knowledge of Ancient Lives, Witch, the level 5 Order Adept feature): evaluator powersAsClassCategoryValues joins each applicable textstring's class to $$CLASS/$$NOT_CLASS for Power candidates only, from the level its provider adds it (native builds the categories per choice level). D109: every value counts, where native keeps only the last (which would end the skill and Any Class powers)",
       test(
         CLASS_CATEGORIES,
         "lets a power of the named class fill a $$CLASS slot",
@@ -228,6 +228,10 @@ export const LEGACY_SPECIAL_CASES: Readonly<Record<string, LegacySpecialCase>> =
       test(
         EVALUATOR,
         "promotes CountsAsClass power categories for paragon multiclassing",
+      ),
+      test(
+        EVALUATOR,
+        "marks class-skill benefits a parent class or another element already grants",
       ),
     ),
     "?A0x1e9d9cdc.DiverseStudyException": code(

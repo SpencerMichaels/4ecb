@@ -2221,10 +2221,111 @@ describe("character evaluator", () => {
         definitionId: "RELIGION_CLASS",
         eligible: false,
         reasons: ["already-class-skill"],
+        classSkillOf: ["PALADIN"],
       },
       { definitionId: "STEALTH_CLASS", eligible: true, reasons: [] },
       { definitionId: "RELIGION_BONUS", eligible: true, reasons: [] },
     ]);
+    expect(result.choices[0]?.candidates[1]).not.toHaveProperty("classSkillOf");
+  });
+
+  it("marks class-skill benefits a parent class or another element already grants", () => {
+    // A Skald lists the Bard's skills (its `_ParentClass`, which native
+    // CategoryOpt::Build adds to the class list); a racial trait's modify
+    // already makes Stealth a class skill; the saved Thievery benefit's own
+    // modify does not make itself redundant.
+    const universal = (skill: string) =>
+      rule(
+        "modify",
+        {
+          name: skill,
+          type: "Skill Training",
+          Field: "UniversalClassSkill",
+          value: "true",
+        },
+        0,
+      );
+    const classSkill = (skill: string) =>
+      entity(
+        `${skill.toUpperCase()}_CLASS`,
+        `${skill} class skill`,
+        "Background Choice",
+        { categories: ["BG_BENEFIT"], rules: [universal(skill)] },
+      );
+    const result = evaluateCharacter(
+      {
+        level: 1,
+        baseAbilities: {},
+        occurrences: [
+          rootOccurrence,
+          {
+            id: "skald",
+            definitionId: "SKALD",
+            acquiredLevel: 1,
+            kind: "grant",
+          },
+          { id: "trait", definitionId: "SLY", acquiredLevel: 1, kind: "grant" },
+          {
+            id: "benefit",
+            definitionId: "THIEVERY_CLASS",
+            acquiredLevel: 1,
+            parentId: "root",
+            ruleOrdinal: 0,
+            choiceIndex: 0,
+            kind: "choice",
+          },
+        ],
+        inventory: [],
+      },
+      [
+        entity("ROOT", "1", "Level", {
+          rules: [
+            rule(
+              "select",
+              { type: "Background Choice", Category: "BG_BENEFIT" },
+              0,
+            ),
+          ],
+        }),
+        entity("BARD", "Bard", "Class"),
+        entity("SKALD", "Skald", "Class", {
+          specifics: { _ParentClass: "BARD" },
+        }),
+        entity("SLY", "Sly Feet", "Racial Trait", {
+          rules: [universal("Stealth")],
+        }),
+        entity("BLUFF", "Bluff", "Skill Training", { categories: ["BARD"] }),
+        entity("STEALTH", "Stealth", "Skill Training", {
+          categories: ["ROGUE"],
+        }),
+        entity("THIEVERY", "Thievery", "Skill Training", {
+          categories: ["ROGUE"],
+        }),
+        classSkill("Bluff"),
+        classSkill("Stealth"),
+        classSkill("Thievery"),
+      ],
+    );
+    expect(result.choices[0]?.selectedOccurrenceId).toBe("benefit");
+    expect(result.choices[0]?.candidates).toMatchObject([
+      {
+        definitionId: "BLUFF_CLASS",
+        eligible: false,
+        reasons: ["already-class-skill"],
+        classSkillOf: ["SKALD"],
+      },
+      {
+        definitionId: "STEALTH_CLASS",
+        eligible: false,
+        reasons: ["already-class-skill"],
+        classSkillOf: ["SLY"],
+      },
+      { definitionId: "THIEVERY_CLASS", eligible: true, reasons: [] },
+    ]);
+    // The saved pick is a harmless redundancy, never an error.
+    expect(
+      result.diagnostics.filter(({ code }) => code === "choice.ineligible"),
+    ).toEqual([]);
   });
 
   it("treats UniversalClassSkill trainings as class skills of every class", () => {

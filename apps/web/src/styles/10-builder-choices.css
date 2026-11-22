@@ -364,6 +364,21 @@
   grid-column: 1 / -1;
 }
 
+/* An option whose effect the character already has (a background's class
+   skill the class lists): a disabled row naming the source, like a skill
+   trained elsewhere in the Skills section. */
+.compact-choice-options > button.is-had {
+  cursor: default;
+}
+
+.compact-choice-status {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  grid-column: 1 / -1;
+  line-height: 1rem;
+}
+
 .legacy-choice-list > .level-choice-section {
   border: 0;
   border-radius: 0;

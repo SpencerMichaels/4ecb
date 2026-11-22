@@ -871,21 +871,12 @@ export function builderIssueGroups({
         diagnosedUnverifiedOccurrenceIds.has(choice.selectedOccurrenceId)
       )
         return [];
-      // A benefit that adds a class skill the class already has does nothing;
-      // offered only alongside illegal options, it counts as a house rule.
+      // A benefit that adds a class skill the class already has does nothing,
+      // but legacy accepts it as a legal pick (BackgroundPage lists every
+      // legal Background Choice; saves hold it as rules-legal), so a saved
+      // one loads silently; the builder only stops offering it (D127).
       if (reasons.every((reason) => reason === "already-class-skill"))
-        return [
-          {
-            key: `selected-redundant:${choice.id}:${choice.selectedOccurrenceId}`,
-            kind: "house-rule" as const,
-            title: label(choice),
-            detail:
-              "This skill is already a class skill, so this selection has no effect.",
-            effect:
-              "It remains active and is preserved on export, but the character is marked as using house rules.",
-            target: choiceTarget(choice),
-          },
-        ];
+        return [];
       return [
         {
           key: `selected-ineligible:${choice.id}:${choice.selectedOccurrenceId}`,

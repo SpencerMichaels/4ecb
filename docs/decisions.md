@@ -5828,6 +5828,34 @@ never puts there.
   gets no such lines: the link needs the whole pack, so there is no
   evaluation-time fallback.
 
+### D127 — A class-skill benefit the character already has is listed, not offered
+
+Status: accepted (2026-11-22, owner bug report: a Halfling Skald's
+background offered "Bluff class skill").
+
+Legacy offers a background's "X class skill" benefit as an ordinary legal
+pick whenever its association prerequisite is met, even when X already is a
+class skill (BackgroundPage.PopulateChoiceList gives the Background Choice
+list no filter; `D20Choice.UpdateArrays`/`LegalCheck` test only the
+prerequisite and category; `sample-chars/sonya morecut.dnd4e`, a Warlord,
+saves "Diplomacy class skill" as rules-legal). Picking one does nothing.
+
+- **Marked, not offered.** The engine marks such a candidate
+  `already-class-skill` when its only rules are
+  `modify … Field="UniversalClassSkill"` and each skill already is a class
+  skill: its categories name an owned Class, its `_ParentClass` (native
+  CategoryOpt::Build's class list, so a Skald has the Bard's skills) or a
+  Hybrid Class's `_BaseClass`, or another element's modify already makes
+  it universal (Sly Words' Bluff; the candidate's own saved pick doesn't
+  count). `classSkillOf` names those sources. A benefit with any other rule
+  (a skill bonus, a language) still has an effect and is never marked.
+- **Presentation.** Like a skill trained elsewhere in the Skills section,
+  it stays in the benefit list as a disabled row naming its source ("Class
+  skill — Skald"), whether or not illegal options are shown; it can't be
+  picked.
+- **Saves.** A saved redundant pick loads silently and stays active: legacy
+  saved it as legal, so it raises no issue (it was a house rule before).
+
 ### D128 — Option cards say what their rules grant that their text doesn't
 
 Status: accepted (2026-11-22, owner bug report: the Escaped Slave theme).

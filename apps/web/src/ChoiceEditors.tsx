@@ -33,6 +33,7 @@ import {
   groupParameterizedCandidates,
   groupRepeatedCandidateScopes,
   isAbilityIncreaseChoiceType,
+  isCandidateAlreadyHad,
   isCandidateSelectable,
   isCandidateVisible,
   isUnresolvedChoice,
@@ -53,7 +54,11 @@ import { CandidateSelectionTable } from "./CandidateSelectionTable";
 import { Icon } from "./Icon";
 import { KeyAbilitiesSummary, KeyAbilityName } from "./KeyAbilityMarker";
 import { UnavailableLabel } from "./UnavailableLabel";
-import { grantedSkillSource, grantedSkillStatus } from "./skill-training-ui";
+import {
+  classSkillStatus,
+  grantedSkillSource,
+  grantedSkillStatus,
+} from "./skill-training-ui";
 import { useViewState } from "./view-state";
 
 export function CompactChoiceButtons({
@@ -78,6 +83,9 @@ export function CompactChoiceButtons({
     /** Why the option can't be chosen (candidate reasons), shown as its
      * `UnavailableLabel`. */
     readonly unavailableReasons?: readonly string[];
+    /** Why the character already has what the option gives ("Class skill
+     * — Skald"): a disabled row showing this instead of a reason badge. */
+    readonly status?: string;
   }[];
   readonly keyAbilities?: readonly string[];
   readonly selectedId: string;
@@ -115,15 +123,16 @@ export function CompactChoiceButtons({
                 ? { "aria-pressed": selected }
                 : { "aria-checked": selected, role: "radio" })}
               className={
-                `${selected ? "is-selected" : ""}${keyAbility ? " has-key-ability" : ""}`.trim() ||
+                `${selected ? "is-selected" : ""}${keyAbility ? " has-key-ability" : ""}${option.status === undefined ? "" : " is-had"}`.trim() ||
                 undefined
               }
               key={option.id}
               title={
-                option.unavailableReasons === undefined
+                option.status ??
+                (option.unavailableReasons === undefined
                   ? undefined
                   : unavailablePresentation(option.unavailableReasons)
-                      .description
+                      .description)
               }
               type="button"
               onClick={() => {
@@ -141,7 +150,9 @@ export function CompactChoiceButtons({
               >
                 {option.label}
               </KeyAbilityName>
-              {option.unavailableReasons === undefined ? null : (
+              {option.status !== undefined ? (
+                <span className="compact-choice-status">{option.status}</span>
+              ) : option.unavailableReasons === undefined ? null : (
                 <UnavailableLabel reasons={option.unavailableReasons} />
               )}
             </button>
@@ -1054,11 +1065,17 @@ export function ChoiceEditor({
                   id: candidate.definitionId,
                   label,
                   selectable: isCandidateSelectable(candidate),
-                  ...(candidate.eligible
-                    ? {}
-                    : {
-                        unavailableReasons: candidate.reasons,
-                      }),
+                  ...(isCandidateAlreadyHad(candidate)
+                    ? {
+                        status: classSkillStatus(candidate, (reference) =>
+                          byId.get(reference.toLocaleLowerCase()),
+                        ),
+                      }
+                    : candidate.eligible
+                      ? {}
+                      : {
+                          unavailableReasons: candidate.reasons,
+                        }),
                 }))}
                 keyAbilities={keyAbilities}
                 selectedId={
@@ -1101,9 +1118,15 @@ export function ChoiceEditor({
                 byId.get(candidate.definitionId.toLocaleLowerCase())?.name ??
                 candidate.definitionId,
               selectable: isCandidateSelectable(candidate),
-              ...(candidate.eligible
-                ? {}
-                : { unavailableReasons: candidate.reasons }),
+              ...(isCandidateAlreadyHad(candidate)
+                ? {
+                    status: classSkillStatus(candidate, (reference) =>
+                      byId.get(reference.toLocaleLowerCase()),
+                    ),
+                  }
+                : candidate.eligible
+                  ? {}
+                  : { unavailableReasons: candidate.reasons }),
             }))}
             keyAbilities={keyAbilities}
             selectedId={selectedValue}
