@@ -606,6 +606,28 @@ export function choiceSelectionTableKind(
   return "option";
 }
 
+/**
+ * The one multi-select table a repeated slot group shares ("N of M
+ * chosen"): its slots' table kind when they are tables (feats, powers,
+ * class features, and option tables such as a race's, Linguist's or a
+ * campaign's language picks), else undefined, and each slot keeps its own
+ * editor (button rows, swaps, ability increases).
+ */
+export function repeatedChoiceTableKind(
+  choices: readonly EvaluatedChoice[],
+): "feat" | "power" | "feature" | "option" | undefined {
+  const root = choices[0];
+  if (root === undefined) return undefined;
+  if (root.type.trim().toLocaleLowerCase() === "replacement") return undefined;
+  const kind = choiceSelectionTableKind(root);
+  return kind === "feat" ||
+    kind === "power" ||
+    kind === "feature" ||
+    kind === "option"
+    ? kind
+    : undefined;
+}
+
 export function contentSpecificValue(
   entity: ContentEntity,
   name: string,
@@ -2569,15 +2591,11 @@ export function reviewLandingElementIds(
 ): readonly string[] {
   const root = presentationUnitRoot(choice, presentation);
   const repeated = presentation.repeatedGroupByChoiceId.get(choice.id);
-  const kind =
-    repeated === undefined ? undefined : choiceSelectionTableKind(repeated[0]!);
   const sharedTable =
     presentation.grouped.backgrounds.includes(choice) ||
     presentation.grouped.skillTraining.includes(choice) ||
     (repeated !== undefined &&
-      (kind === "feat" ||
-        kind === "power" ||
-        kind === "feature" ||
+      (repeatedChoiceTableKind(repeated) !== undefined ||
         repeated.every((item) => isAbilityIncreaseChoiceType(item.type))));
   return [
     ...new Set([

@@ -40,6 +40,7 @@ import {
   pickLegality,
   powerSwapPresentation,
   repeatedChoiceGroupTitle,
+  repeatedChoiceTableKind,
   selectedChoiceIsHouseRule,
   selectedDefinitionId,
   selectedOccurrence,
@@ -1536,12 +1537,7 @@ export function RepeatedChoiceGroup({
 }) {
   const root = choices[0]!;
   const candidateKind = choiceSelectionTableKind(root);
-  const tableKind =
-    candidateKind === "feat" ||
-    candidateKind === "power" ||
-    candidateKind === "feature"
-      ? candidateKind
-      : undefined;
+  const tableKind = repeatedChoiceTableKind(choices);
   const chosen = choices.filter(
     (choice) => choice.selectedOccurrenceId !== undefined,
   ).length;
@@ -1626,7 +1622,7 @@ function RepeatedCandidateTableEditor({
   rollbackRevision,
   onDispatch,
 }: {
-  readonly kind: "feat" | "power" | "feature" | "background";
+  readonly kind: "feat" | "power" | "feature" | "option" | "background";
   readonly choices: readonly EvaluatedChoice[];
   readonly evaluation: EvaluatedCharacter;
   readonly build: CharacterRecord["build"];
@@ -1799,6 +1795,15 @@ function RepeatedCandidateTableEditor({
       viewStateKey={tableKey}
       evaluation={evaluation}
       kind={kind}
+      {...(kind === "option"
+        ? {
+            nameColumnLabel: choiceStepName(
+              choices[0]!,
+              byId,
+              choiceTitle(choices[0]!),
+            ),
+          }
+        : {})}
       candidates={candidates}
       featGroups={featGroups}
       selectedIds={selectedIds}
