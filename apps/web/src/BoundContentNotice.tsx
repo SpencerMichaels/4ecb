@@ -1,11 +1,16 @@
-import type { BoundContentMessage } from "./bound-content";
+import {
+  boundContentSettingsLabel,
+  type BoundContentMessage,
+} from "./bound-content";
 import { Icon } from "./Icon";
+import { settingsHash } from "./routes";
 
 /**
  * In place of a page that can't be calculated because the character's
  * content isn't in this browser: what it was made with, which parts are
  * installed or missing, and the fixes (`boundContentMessage` words, the same
- * as the builder's not-installed issue). Settings is always offered; the
+ * as the builder's not-installed issue). The Settings section that fixes it
+ * (Game content, or Campaigns for a missing campaign) is always offered; the
  * move onto installed content only when there is content to move onto.
  */
 export function BoundContentNotice({
@@ -36,10 +41,10 @@ export function BoundContentNotice({
           className={moveLabel === undefined ? "button-primary" : undefined}
           type="button"
           onClick={() => {
-            window.location.hash = "#/settings";
+            window.location.hash = settingsHash(message.settingsSection);
           }}
         >
-          Open Settings
+          {boundContentSettingsLabel(message)}
         </button>
         {moveLabel === undefined || onMove === undefined ? null : (
           <button className="button-primary" type="button" onClick={onMove}>

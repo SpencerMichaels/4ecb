@@ -720,6 +720,9 @@ export function App() {
                       onPaperSizeChange={setPaperSize}
                       closeHref={settingsReturnHash}
                       onClose={closeSettings}
+                      {...(route.section === undefined
+                        ? {}
+                        : { section: route.section })}
                     />
                   ) : route.characterId === undefined ? (
                     <CharacterLibraryPage

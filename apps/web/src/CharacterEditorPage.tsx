@@ -214,10 +214,11 @@ import {
   BuilderCardContext,
   evaluatedBuilderCardSettings,
 } from "./BuilderCards";
-import type {
-  BuilderNavigation,
-  BuilderSectionSlug,
-  BuilderWorkspaceTab,
+import {
+  settingsHash,
+  type BuilderNavigation,
+  type BuilderSectionSlug,
+  type BuilderWorkspaceTab,
 } from "./routes";
 
 const characters = new CharacterRepository();
@@ -1693,7 +1694,7 @@ export function CharacterEditorPage({
   const navigateToTarget = (target: BuilderIssueTarget | undefined): void => {
     setAccordionOverride(undefined);
     if (target?.kind === "settings") {
-      window.location.hash = "#/settings";
+      window.location.hash = settingsHash(target.section);
       return;
     }
     if (target?.kind === "content-update") {

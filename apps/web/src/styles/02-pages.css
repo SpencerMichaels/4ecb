@@ -134,6 +134,13 @@
 .settings-section {
   display: grid;
   gap: 0.8rem;
+  scroll-margin-top: 1rem;
+}
+
+/* A section route (#/settings?section=…) focuses its heading so assistive
+   tech lands there; like the main landmark it isn't a control, so no ring. */
+.settings-section h3:focus {
+  outline: none;
 }
 
 .game-content-empty {

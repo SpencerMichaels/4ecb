@@ -8,6 +8,7 @@ const message = {
   summary: "Bluff was made with game content this browser doesn't have.",
   lines: ["local-wotc-corrected (version dcce0349): missing"],
   install: "local-wotc-corrected.4ecp in Settings → Game content",
+  settingsSection: "game-content" as const,
 };
 
 describe("BoundContentNotice", () => {
@@ -18,7 +19,7 @@ describe("BoundContentNotice", () => {
     expect(html).toContain(
       "To use it here, import local-wotc-corrected.4ecp in Settings → Game content.",
     );
-    expect(html).toContain("Open Settings");
+    expect(html).toContain("Open Game content settings");
     expect(html).not.toContain("Move to");
   });
 
@@ -31,8 +32,17 @@ describe("BoundContentNotice", () => {
       />,
     );
     expect(html).toContain("Move to Core + House");
-    expect(html).toContain("Open Settings");
+    expect(html).toContain("Open Game content settings");
     expect(html).not.toContain("To use it here");
+  });
+
+  it("names the Campaigns section for a missing campaign revision", () => {
+    const html = renderToStaticMarkup(
+      <BoundContentNotice
+        message={{ ...message, settingsSection: "campaigns" }}
+      />,
+    );
+    expect(html).toContain("Open Campaign settings");
   });
 
   it("styles the notice in the choice-details stylesheet", () => {

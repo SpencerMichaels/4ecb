@@ -24,6 +24,7 @@ import {
 } from "./campaign-settings-ui";
 import { download } from "./download";
 import type { AdvertisedCampaign } from "./runtime-content";
+import { SettingsSectionHeading } from "./SettingsSectionHeading";
 
 const campaignRepository = new CampaignRepository();
 const characterRepository = new CharacterRepository();
@@ -119,7 +120,7 @@ export function CampaignSettings({
   return (
     <section className="panel settings-section campaign-settings">
       <div>
-        <h3>Campaigns</h3>
+        <SettingsSectionHeading section="campaigns" />
         <p>
           A campaign adds a DM&apos;s house rules and limits on top of the game
           content, for the characters in it.

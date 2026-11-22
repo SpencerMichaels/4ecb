@@ -6,6 +6,10 @@ import {
   characterSheetHash,
   commitHashNavigation,
   parseHashRoute,
+  SETTINGS_SECTION_NAMES,
+  settingsHash,
+  sheetBackLabel,
+  type SettingsSection,
 } from "./routes";
 
 describe("hash routes", () => {
@@ -333,6 +337,33 @@ describe("hash routes", () => {
       canonicalHashRedirect("#/characters/character%201/edit?tab=build"),
     ).toBeUndefined();
     expect(canonicalHashRedirect("#/settings")).toBe(undefined);
+  });
+  it("routes to a Settings section by its visible name, dropping unknown ones", () => {
+    expect(parseHashRoute("#/settings")).toEqual({ page: "settings" });
+    expect(parseHashRoute("#/settings?section=game-content")).toEqual({
+      page: "settings",
+      section: "game-content",
+    });
+    for (const [section, name] of Object.entries(SETTINGS_SECTION_NAMES)) {
+      // Each slug is the section's visible heading, like the builder tabs.
+      expect(section).toBe(
+        name.toLowerCase().replace(/&/g, "").trim().replace(/\s+/g, "-"),
+      );
+      const hash = settingsHash(section as SettingsSection);
+      expect(hash).toBe(`#/settings?section=${section}`);
+      expect(canonicalHashRedirect(hash)).toBeUndefined();
+    }
+    expect(settingsHash()).toBe("#/settings");
+    expect(canonicalHashRedirect("#/settings?section=theme")).toBe(
+      "#/settings",
+    );
+    expect(canonicalHashRedirect("#/settings?section=")).toBe("#/settings");
+    expect(canonicalHashRedirect("#/settings?section=campaigns&other=1")).toBe(
+      "#/settings?section=campaigns",
+    );
+    expect(sheetBackLabel("#/settings?section=campaigns")).toBe(
+      "Return to settings",
+    );
   });
   it("sends old campaign invite links to Settings (D116)", () => {
     expect(parseHashRoute("#/campaigns/join/pathfinder")).toEqual({

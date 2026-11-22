@@ -61,6 +61,25 @@ describe("route focus policy", () => {
     ).toBe(true);
   });
 
+  it("leaves a Settings section route's focus to its section heading", () => {
+    const library = { page: "characters" as const };
+    expect(
+      shouldFocusMainContentAfterRouteChange(library, {
+        page: "settings",
+        section: "game-content",
+      }),
+    ).toBe(false);
+    expect(
+      shouldFocusMainContentAfterRouteChange(library, { page: "settings" }),
+    ).toBe(true);
+    expect(
+      shouldFocusMainContentAfterRouteChange(
+        { page: "settings", section: "campaigns" },
+        library,
+      ),
+    ).toBe(true);
+  });
+
   it("retains main-landmark focus for major navigation", () => {
     const equipment = {
       page: "characters" as const,

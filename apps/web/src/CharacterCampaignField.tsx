@@ -4,6 +4,7 @@ import { CampaignRepository } from "@4ecb/browser-storage";
 import type { CampaignDocument } from "@4ecb/content-pack";
 
 import { CAMPAIGNS_CHANGED_EVENT, latestCampaign } from "./campaign-profile";
+import { settingsHash } from "./routes";
 
 const campaignRepository = new CampaignRepository();
 
@@ -118,7 +119,7 @@ export function CharacterCampaignField({
         <p className="field-help">
           No campaigns in this browser. Your group&apos;s campaigns appear here
           by themselves; otherwise import your DM&apos;s campaign file in{" "}
-          <a href="#/settings">Settings → Campaigns</a>.
+          <a href={settingsHash("campaigns")}>Settings → Campaigns</a>.
         </p>
       ) : null}
     </div>

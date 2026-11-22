@@ -222,6 +222,19 @@ export interface BoundContentMessage {
   /** What to import and where ("<pack>.4ecp in Settings → Game content"),
    *  "" when nothing is missing. */
   readonly install: string;
+  /** The Settings section that fixes it: Game content while a pack is
+   *  missing (or nothing is bound), else Campaigns for a missing campaign
+   *  revision. */
+  readonly settingsSection: "game-content" | "campaigns";
+}
+
+/** The always-present button that opens `message`'s Settings section. */
+export function boundContentSettingsLabel(
+  message: Pick<BoundContentMessage, "settingsSection">,
+): string {
+  return message.settingsSection === "campaigns"
+    ? "Open Campaign settings"
+    : "Open Game content settings";
 }
 
 /**
@@ -240,6 +253,7 @@ export function boundContentMessage(
       summary: `${name} isn't linked to any game content, so its choices can't be calculated. Its history stays editable.`,
       lines: [],
       install: "",
+      settingsSection: "game-content",
     };
   const lines = report.layers.map((layer) => {
     const label = `${layerName(layer)} (version ${contentVersion(layer.contentDigest)})`;
@@ -269,7 +283,11 @@ export function boundContentMessage(
     report.recomposeMismatch && install === ""
       ? `${name} was made with this content, but combining it in this version of the builder gives different results, so its choices can't be calculated. Its history stays editable.`
       : `${name} was made with game content this browser doesn't have, so its choices can't be calculated. Its history stays editable.`;
-  return { summary, lines, install };
+  const settingsSection =
+    needed.length === 0 && campaign !== undefined && !campaign.installed
+      ? "campaigns"
+      : "game-content";
+  return { summary, lines, install, settingsSection };
 }
 
 /** The content a "Move to" action names: the campaign, or the active

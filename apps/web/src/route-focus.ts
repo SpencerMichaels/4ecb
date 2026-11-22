@@ -42,6 +42,9 @@ export function shouldFocusMainContentAfterRouteChange(
   previous: AppRoute,
   next: AppRoute,
 ): boolean {
+  // A Settings section route lands on that section's heading instead
+  // (SettingsPage scrolls it into view and focuses it).
+  if (next.page === "settings" && next.section !== undefined) return false;
   return !(
     (isEquipmentEditorRoute(previous) &&
       isEquipmentEditorRoute(next) &&

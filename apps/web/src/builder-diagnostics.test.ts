@@ -1207,6 +1207,7 @@ describe("deity alignment", () => {
       summary: "Ingi was made with game content this browser doesn't have.",
       lines: ["Base (version 0123abcd): missing"],
       install: "base.4ecp in Settings → Game content",
+      settingsSection: "game-content" as const,
     };
     expect(contentNotInstalledIssue(message, "Core")).toMatchObject({
       kind: "error",
@@ -1220,7 +1221,7 @@ describe("deity alignment", () => {
     });
     expect(contentNotInstalledIssue(message, undefined)).toMatchObject({
       effect: "Import base.4ecp in Settings → Game content.",
-      target: { kind: "settings" },
+      target: { kind: "settings", section: "game-content" },
     });
     const failed = evaluationFailedIssue("Worker crashed");
     expect(failed).toMatchObject({ kind: "error", detail: "Worker crashed" });

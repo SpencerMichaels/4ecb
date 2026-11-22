@@ -35,6 +35,8 @@ import { Icon } from "./Icon";
 import { RestoreBackupDialog, restoreSuccessText } from "./RestoreBackupDialog";
 import type { PaperSize } from "./paper-size";
 import { SegmentedControl } from "./SegmentedControl";
+import { SettingsSectionHeading } from "./SettingsSectionHeading";
+import { settingsSectionHeadingId, type SettingsSection } from "./routes";
 import { ToastRegion, useToasts } from "./Toasts";
 import { activateContentProfile } from "./profile-activation";
 import {
@@ -141,6 +143,9 @@ export interface SettingsPageProps {
    *  page is the previous entry); without it, close goes to `closeHref`. */
   readonly onClose?: () => void;
   readonly onPaperSizeChange: (value: PaperSize) => void;
+  /** The section the route names (`#/settings?section=<slug>`): scrolled
+   *  into view with focus on its heading on arrival. */
+  readonly section?: SettingsSection;
 }
 
 function cardTextSizeDescription(size: number): string {
@@ -217,6 +222,7 @@ export function SettingsPage({
   onPaperSizeChange,
   closeHref = "#/characters",
   onClose,
+  section,
 }: SettingsPageProps) {
   // Ongoing work (an import, a content switch), shown beside its controls.
   // Finished work shows in the page itself; failures and warnings are toasts.
@@ -535,6 +541,16 @@ export function SettingsPage({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [closeHref, importing, onClose, pendingRemove]);
 
+  // A section route lands on its section: scrolled to the top of the view,
+  // focus on its heading (the app leaves the main landmark alone for it).
+  useEffect(() => {
+    if (section === undefined) return;
+    const heading = document.getElementById(settingsSectionHeadingId(section));
+    if (heading === null) return;
+    heading.closest("section")?.scrollIntoView({ block: "start" });
+    heading.focus({ preventScroll: true });
+  }, [section]);
+
   const focusFirstButton = useCallback((node: HTMLDivElement | null) => {
     if (node === null) return;
     node.scrollIntoView({ block: "nearest" });
@@ -576,7 +592,7 @@ export function SettingsPage({
         <div className="settings-column">
           <section className="panel settings-section">
             <div>
-              <h3>Display</h3>
+              <SettingsSectionHeading section="display" />
               <p>How the app looks in this browser.</p>
             </div>
             <SegmentedControl
@@ -593,7 +609,7 @@ export function SettingsPage({
 
           <section className="panel settings-section">
             <div>
-              <h3>Builder &amp; Equipment</h3>
+              <SettingsSectionHeading section="builder-equipment" />
               <p>Options for the builder, Equipment, and Shop.</p>
             </div>
             <div className="settings-options">
@@ -625,7 +641,7 @@ export function SettingsPage({
 
           <section className="panel settings-section">
             <div>
-              <h3>Power cards</h3>
+              <SettingsSectionHeading section="power-cards" />
               <p>Options for power cards everywhere, on screen and printed.</p>
             </div>
             <div className="settings-options">
@@ -647,7 +663,7 @@ export function SettingsPage({
         <div className="settings-column">
           <section className="panel settings-section">
             <div>
-              <h3>Printed sheet</h3>
+              <SettingsSectionHeading section="printed-sheet" />
               <p>Options for the printable character sheet and its cards.</p>
             </div>
             <div className="settings-options">
@@ -721,7 +737,7 @@ export function SettingsPage({
 
           <section className="panel settings-section">
             <div>
-              <h3>Importing characters</h3>
+              <SettingsSectionHeading section="importing-characters" />
               <p>
                 Options for opening .dnd4e files from the original Character
                 Builder.
@@ -739,7 +755,7 @@ export function SettingsPage({
 
           <section className="panel settings-section">
             <div>
-              <h3>Backups &amp; storage</h3>
+              <SettingsSectionHeading section="backups-storage" />
               <p>
                 Your characters and added content stay in this browser. Back up
                 characters here, and keep copies of any added content-pack files
@@ -814,7 +830,7 @@ export function SettingsPage({
 
         <section className="panel settings-section game-content-settings">
           <div>
-            <h3>Game content</h3>
+            <SettingsSectionHeading section="game-content" />
             <p>
               The rules, races, classes, powers, and items the builder offers.
               When two packs include the same entry, the lower row wins. Drag

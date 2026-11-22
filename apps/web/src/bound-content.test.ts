@@ -5,6 +5,7 @@ import type { CampaignDocument, ContentPackManifest } from "@4ecb/content-pack";
 
 import {
   boundContentMessage,
+  boundContentSettingsLabel,
   boundContentReport,
   contentTargetLabel,
   ensureBoundProfilePack,
@@ -203,6 +204,7 @@ describe("boundContentMessage", () => {
         "house (version bbbbbbbb): missing",
       ],
       install: "house.4ecp in Settings → Game content",
+      settingsSection: "game-content",
     });
     const revised = boundContentReport(
       binding,
@@ -242,6 +244,15 @@ describe("boundContentMessage", () => {
     expect(message.install).toBe(
       "the golarion campaign (revision 2) in Settings → Campaigns",
     );
+    expect(message.settingsSection).toBe("campaigns");
+    expect(boundContentSettingsLabel(message)).toBe("Open Campaign settings");
+    // A missing pack comes first: nothing composes without it.
+    const both = boundContentMessage(
+      "Ingi",
+      boundContentReport(campaignBinding, [], []),
+    );
+    expect(both.settingsSection).toBe("game-content");
+    expect(boundContentSettingsLabel(both)).toBe("Open Game content settings");
     expect(
       boundContentMessage(
         "Ingi",
@@ -255,9 +266,11 @@ describe("boundContentMessage", () => {
   });
 
   it("names an unbound character's problem", () => {
-    expect(boundContentMessage("", undefined).summary).toBe(
-      "This character isn't linked to any game content, so its choices can't be calculated. Its history stays editable.",
-    );
+    expect(boundContentMessage("", undefined)).toMatchObject({
+      summary:
+        "This character isn't linked to any game content, so its choices can't be calculated. Its history stays editable.",
+      settingsSection: "game-content",
+    });
   });
 });
 

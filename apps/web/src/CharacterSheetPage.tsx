@@ -27,6 +27,7 @@ import type { CampaignDocument, ContentPackManifest } from "@4ecb/content-pack";
 import { appContentRuntime, type RulesRuntimeClient } from "./app-runtime";
 import {
   boundContentMessage,
+  boundContentSettingsLabel,
   boundContentReport,
   ensureBoundProfilePack,
   type BoundProfileRestoreOutcome,
@@ -59,7 +60,7 @@ import { DotList } from "./DotList";
 import { Icon } from "./Icon";
 import type { PaperSize } from "./paper-size";
 import { PortraitImage } from "./PortraitEditor";
-import { characterEditorHash } from "./routes";
+import { characterEditorHash, settingsHash } from "./routes";
 import { inventoryCategory } from "./equipment-ui";
 import { PrintCharacterCard, PrintSkillsCard } from "./PrintPlayCards";
 import { AssociateCard } from "./AssociateCard";
@@ -722,7 +723,12 @@ export function CharacterSheetPage({
   const recoveryLinks = [
     ...(missingContent === undefined || missingContent.install === ""
       ? []
-      : [{ href: "#/settings", label: "Open Settings" }]),
+      : [
+          {
+            href: settingsHash(missingContent.settingsSection),
+            label: boundContentSettingsLabel(missingContent),
+          },
+        ]),
     {
       href: characterEditorHash(characterId, { workspace: "build" }),
       label: "Open the builder",

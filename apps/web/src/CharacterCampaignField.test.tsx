@@ -119,9 +119,10 @@ describe("CharacterCampaignField", () => {
     expect(select).not.toBeNull();
     expect([...select!.options].map(({ text }) => text)).toEqual(["None"]);
     expect(container.textContent).toContain("No campaigns in this browser.");
-    expect(container.querySelector('a[href="#/settings"]')?.textContent).toBe(
-      "Settings → Campaigns",
-    );
+    expect(
+      container.querySelector('a[href="#/settings?section=campaigns"]')
+        ?.textContent,
+    ).toBe("Settings → Campaigns");
   });
 
   it("asks to move the character and keeps showing its campaign until it has", async () => {

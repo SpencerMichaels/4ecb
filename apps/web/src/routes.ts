@@ -59,8 +59,46 @@ export type BuilderNavigation =
   | { readonly workspace: "equipment"; readonly loadout?: boolean }
   | { readonly workspace: "shop"; readonly category?: ShopCategory };
 
+/** A Settings section's `section=` slug: its visible heading. */
+export type SettingsSection =
+  | "display"
+  | "builder-equipment"
+  | "power-cards"
+  | "printed-sheet"
+  | "importing-characters"
+  | "backups-storage"
+  | "game-content"
+  | "campaigns";
+
+/** Each Settings section's visible heading, in page order. */
+export const SETTINGS_SECTION_NAMES: Readonly<Record<SettingsSection, string>> =
+  {
+    display: "Display",
+    "builder-equipment": "Builder & Equipment",
+    "power-cards": "Power cards",
+    "printed-sheet": "Printed sheet",
+    "importing-characters": "Importing characters",
+    "backups-storage": "Backups & storage",
+    "game-content": "Game content",
+    campaigns: "Campaigns",
+  };
+
+const SETTINGS_SECTIONS = Object.keys(
+  SETTINGS_SECTION_NAMES,
+) as readonly SettingsSection[];
+
+/** The element ID of a Settings section's heading (the route's landing). */
+export function settingsSectionHeadingId(section: SettingsSection): string {
+  return `settings-section-${section}`;
+}
+
+/** Settings, scrolled to `section` with focus on its heading. */
+export function settingsHash(section?: SettingsSection): string {
+  return section === undefined ? "#/settings" : `#/settings?section=${section}`;
+}
+
 export type AppRoute =
-  | { readonly page: "settings" }
+  | { readonly page: "settings"; readonly section?: SettingsSection }
   | {
       readonly page: "characters";
       readonly characterId?: string;
@@ -212,7 +250,13 @@ function decodedPathSegment(value: string): string | undefined {
 export function parseHashRoute(hash: string): AppRoute {
   const route = hash.replace(/^#/, "") || "/characters";
   const [path = "/characters", query = ""] = route.split("?", 2);
-  if (path === "/settings") return { page: "settings" };
+  if (path === "/settings") {
+    const section = new URLSearchParams(query).get("section");
+    return {
+      page: "settings",
+      ...(includesValue(SETTINGS_SECTIONS, section) ? { section } : {}),
+    };
+  }
   if (path === "/characters") return { page: "characters" };
   // The removed campaign invite page (D116): hosted campaigns install by
   // themselves now, so an old invite link opens Settings, where the
@@ -401,7 +445,7 @@ export function commitHashNavigation(
 }
 
 function hashForRoute(route: AppRoute): string {
-  if (route.page === "settings") return "#/settings";
+  if (route.page === "settings") return settingsHash(route.section);
   if (route.characterId === undefined) return "#/characters";
   if (route.mode === "edit")
     return characterEditorHash(

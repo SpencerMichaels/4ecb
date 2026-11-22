@@ -201,6 +201,12 @@ describe("back to the previous in-app route", () => {
 
     const direct = fakeBrowser("#/settings");
     expect(backToPreviousRoute(direct.target)).toBe(false);
+
+    // A section link (a missing-content notice's) closes the same way.
+    const section = fakeBrowser(defaultBuilder);
+    section.followLink("#/settings?section=game-content");
+    expect(backToPreviousRoute(section.target)).toBe(true);
+    expect(section.target.location.hash).toBe(defaultBuilder);
   });
 });
 

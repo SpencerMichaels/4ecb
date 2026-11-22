@@ -32,6 +32,7 @@ import {
   type LoadoutSlotContext,
 } from "./equipment-ui";
 import type { BoundContentMessage } from "./bound-content";
+import type { SettingsSection } from "./routes";
 import { itemChoiceHeading, itemChoiceName } from "./item-choice-pages";
 
 export type BuilderIssueKind =
@@ -40,7 +41,7 @@ export type BuilderIssueKind =
 export type BuilderIssueTarget =
   | { readonly kind: "abilities" }
   | { readonly kind: "content-update" }
-  | { readonly kind: "settings" }
+  | { readonly kind: "settings"; readonly section?: SettingsSection }
   | { readonly kind: "choice"; readonly choiceId: string }
   /** A level's Build section, for a slot that has no live choice. */
   | {
@@ -332,7 +333,7 @@ export function contentNotInstalledIssue(
     target:
       moveTarget !== undefined
         ? { kind: "content-update" }
-        : { kind: "settings" },
+        : { kind: "settings", section: message.settingsSection },
   };
 }
 
