@@ -74,6 +74,18 @@ A player's Skald build plus owner reports, fixed as one batch:
   scrolls to a section and focuses its heading (8 slugs, one per visible
   heading); missing-content fixes and the Campaign field's link use it.
 
+- **Choice order** (`3518ead5`): every Build-tab section and the
+  Overview's level rows list the level's own slots first, then sourced
+  choices by type and granting element (`isSourcedChoice`; hybrid-class
+  slots count as own). 26 of 583 sample levels change (Skald: Daily Power,
+  then Daily Power (Master of Story and Song)).
+- **Repeated choices in one table** (`ad26cfa3`, `7d326d84`): option-table
+  groups (languages, Hybrid Class; Pathfinder's Bonus Languages, a deva's
+  two languages) get the shared "N of M chosen" table; a provider's
+  identical selects (Essentials Mage powers, Well Traveled, Lorekeeper's
+  Revelation) are one group via `EvaluatedChoice.repeatsRuleOrdinal`
+  (cache `evaluated-character-v132`), titled without "1"/"2".
+
 Needs a pack rebuild (`build-private-content.sh`) for the Insight correction
 and the Grants line. Visual checks: `docs/visual-review-checklist.md`
 Pass 28.

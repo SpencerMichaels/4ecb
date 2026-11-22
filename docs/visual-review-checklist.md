@@ -1946,6 +1946,21 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
   - **Wrong if:** "Active browser content profile" as the Move label, the
     long pack ID scrolling sideways at 140% zoom, muted unreadable text in
     dark mode.
+- [ ] **Choice order and repeated-choice tables.** Added 2026-11-22.
+  - **Where:** a new level-1 Skald (Powers; Overview by level); Omin_Dran
+    L1 Powers; Japheth L11 Class; Sylestine or DV L1; Flint L1, 2, 3, 5,
+    6 and its Overview; a deva (Azreille) and a hybrid L1; a Pathfinder
+    campaign character with Int mod 3+ (Bonus Languages).
+  - **Expect:** Skald: At-Will Powers, Encounter Power, Daily Power, Daily
+    Power (Master of Story and Song), At-Will Powers open; Channel
+    Divinity's powers last; Paragon Path before Ambitious Effort; hybrid
+    at-wills first; Flint one "Encounter/Daily/Utility Powers (Mage)"
+    table per level, "2 of 2 chosen", unchecking one turns it orange;
+    deva languages and Hybrid Class one table each; Bonus Languages one
+    banded language table "0 of N chosen", orange until all are picked.
+  - **Wrong if:** a sourced choice above the level's own slot, two tables
+    or "1"/"2" titles for one source's identical picks, the count wrapping
+    at the drawer-sidebar width.
 - [ ] **Settings section links.** Added 2026-11-22.
   - **Where:** the missing-pack notice's "Open Game content settings" (Build
     tab, sheet preview, the issue's Review); a campaign character missing
