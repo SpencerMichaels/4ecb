@@ -160,6 +160,22 @@ default); a pick past the count is kept but inactive until the count
 returns. `build-projection` gives such a select 10 positional slots for
 legacy import.
 
+A select whose category names records only by ID (`ID_A` or `ID_A|ID_B`: no
+`$$` prefix, no negation, one group, every term an existing record) fixes
+its candidates whatever the character holds (`RulesIndex.fixedSelectCandidates`,
+cached per content). When those records, the provider aside, are exactly
+`number`, the choice is `onlyOption`. A required one (not `optional`, no
+`default`, `grant`, `existing`, `Prepare`, `spellbook` or count formula, all
+candidates entitled) is filled at evaluation like a rule default, unsaved
+(`<provider>:only:<ordinal>:<index>`); a saved pick in its slot, even an
+off-category house rule, wins. Native builders leave it open (D129). An
+optional one stays open: the Build tab shows it as one "Take" line. In the
+2026-11-22 pack the fill reaches Sentinel's Wolf and Bear Companion and the
+Renegade Red Wizard Apprentice/Expert picks, and the `onlyOption` line Bard
+and Skald Signs of Influence, Beastwalker Circle's level-5 and level-9
+druid dailies and Assassin's Strike (Hybrid)'s level-7 upgrade; no sample
+save changes.
+
 `pnpm audit:selectors` (private corpus) records, through the opt-in
 condition trace (`condition-trace.ts`), whether every `wearing`/
 `not-wearing` operand, `requires` expression, zero/non-zero/`statmin`

@@ -924,6 +924,114 @@ describe("native construction conformance", () => {
     expect(result.iterations).toBeGreaterThan(1);
   });
 
+  describe("a required select the content fixes to its only records (D129)", () => {
+    // As Sentinel's Wolf Companion: `<select type="Companion" number="1"
+    // category="ID_WOG_SENTINEL_TRAIT_PACKAGE_1">`, one Companion in it.
+    const content = [
+      entity("ID_WOLF_FEATURE", "Wolf Companion", "Class Feature", [
+        statement(
+          "select",
+          {
+            type: "Companion",
+            number: "1",
+            category: "ID_WOLF_PACKAGE",
+          },
+          0,
+        ),
+      ]),
+      entity("ID_WOLF_PACKAGE", "Wolf Package", "Grants"),
+      {
+        ...entity("ID_WOLF", "Wolf Companion", "Companion", [
+          statement("statadd", { name: "Wolf Stat", value: "+1" }, 0),
+        ]),
+        categories: ["ID_WOLF_PACKAGE"],
+      },
+      entity("ID_BEAR", "Bear Companion", "Companion"),
+    ];
+
+    it("fills it unsaved, like a rule default", () => {
+      const result = evaluateCharacter(
+        input(1, [occurrence("feature", "ID_WOLF_FEATURE", 1, "root")]),
+        content,
+      );
+      expect(result.choices).toEqual([
+        expect.objectContaining({
+          providerOccurrenceId: "feature",
+          optional: false,
+          onlyOption: true,
+          selectedOccurrenceId: "feature:only:0:0",
+        }),
+      ]);
+      expect(result.stats["Wolf Stat"]?.value).toBe(1);
+      expect(result.diagnostics).not.toContainEqual(
+        expect.objectContaining({ code: "choice.required" }),
+      );
+    });
+
+    it("keeps a saved pick, even an off-category one", () => {
+      const result = evaluateCharacter(
+        input(1, [
+          occurrence("feature", "ID_WOLF_FEATURE", 1, "root"),
+          occurrence("bear", "ID_BEAR", 1, "choice", {
+            parentId: "feature",
+            ruleOrdinal: 0,
+            choiceIndex: 0,
+            legality: "houserule",
+          }),
+        ]),
+        content,
+      );
+      expect(result.activeDefinitionIds).toContain("ID_BEAR");
+      expect(result.activeDefinitionIds).not.toContain("ID_WOLF");
+    });
+
+    it("leaves an optional select, or one with a choice of records, open", () => {
+      const optional = content.map((record) =>
+        record.id === "ID_WOLF_FEATURE"
+          ? entity("ID_WOLF_FEATURE", "Wolf Companion", "Class Feature", [
+              statement(
+                "select",
+                {
+                  type: "Companion",
+                  category: "ID_WOLF_PACKAGE",
+                  optional: "true",
+                },
+                0,
+              ),
+            ])
+          : record,
+      );
+      const two = content.map((record) =>
+        record.id === "ID_BEAR"
+          ? { ...record, categories: ["ID_WOLF_PACKAGE"] }
+          : record,
+      );
+      const named = content.map((record) =>
+        record.id === "ID_WOLF_FEATURE"
+          ? entity("ID_WOLF_FEATURE", "Wolf Companion", "Class Feature", [
+              statement(
+                "select",
+                { type: "Companion", number: "1", category: "Wolf Package" },
+                0,
+              ),
+            ])
+          : record,
+      );
+      for (const [variant, onlyOption] of [
+        [optional, true],
+        [two, undefined],
+        [named, undefined],
+      ] as const) {
+        const result = evaluateCharacter(
+          input(1, [occurrence("feature", "ID_WOLF_FEATURE", 1, "root")]),
+          variant,
+        );
+        expect(result.choices[0]?.selectedOccurrenceId).toBeUndefined();
+        expect(result.choices[0]?.onlyOption).toBe(onlyOption);
+      }
+    });
+  });
+
   it("does not require an impossible existing select", () => {
     const content = [
       entity("CHOOSER", "Chooser", "Feature", [

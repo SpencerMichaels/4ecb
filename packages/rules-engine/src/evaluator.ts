@@ -105,7 +105,7 @@ import {
 
 /** Bump whenever EvaluationInput semantics or EvaluatedCharacter shape changes. */
 export const RULES_EVALUATION_CACHE_VERSION =
-  "evaluated-character-v132-2026-11-22-repeated-select-groups";
+  "evaluated-character-v133-2026-11-22-only-candidate-selects";
 
 export interface CharacterOccurrence {
   readonly id: string;
@@ -236,6 +236,14 @@ export interface EvaluatedChoice {
   /** Legacy alternate-slot name for spellbook/prepared-power choices. */
   readonly spellbook?: string;
   readonly optional: boolean;
+  /**
+   * The content fixes this select's records to exactly as many as it picks
+   * (a category of record IDs, D129): its only options whatever the
+   * character holds. A required one is filled unsaved, like a rule default;
+   * an optional one (Signs of Influence) the builder offers as one "Take"
+   * line.
+   */
+  readonly onlyOption?: true;
   /**
    * An ordinary retraining (a `replace` with `retrain`, every level's
    * rule +1704): the Retraining tab's, never a swap the level or a feat
@@ -491,6 +499,45 @@ export class RulesIndex {
   }
   type(type: string): readonly ContentEntity[] {
     return this.#byType.get(key(type)) ?? [];
+  }
+  readonly #fixedSelectCandidates = new Map<
+    string,
+    readonly ContentEntity[] | undefined
+  >();
+  /**
+   * The records of `type` a select category of only record IDs ("ID_A" or
+   * "ID_A|ID_B", no `$$` prefix, no negation, one group) matches: a set the
+   * content fixes, whatever the character holds (D129). Undefined for any
+   * other category, whose matches can depend on the character.
+   */
+  fixedSelectCandidates(
+    type: string,
+    category: string,
+  ): readonly ContentEntity[] | undefined {
+    const cacheKey = `${key(type)}\0${category}`;
+    if (this.#fixedSelectCandidates.has(cacheKey))
+      return this.#fixedSelectCandidates.get(cacheKey);
+    const expression = parseCategoryExpression(category);
+    const terms = expression.groups[0]?.alternatives ?? [];
+    const fixed =
+      expression.dynamicPrefix === undefined &&
+      expression.groups.length === 1 &&
+      terms.length > 0 &&
+      terms.every(
+        (term) =>
+          !term.negated &&
+          /^ID_/i.test(term.value) &&
+          this.get(term.value) !== undefined,
+      );
+    const termKeys = terms.map((term) => key(term.value));
+    const candidates = fixed
+      ? this.type(type).filter((entity) => {
+          const values = this.categoryValues(entity);
+          return termKeys.some((term) => values.has(term));
+        })
+      : undefined;
+    this.#fixedSelectCandidates.set(cacheKey, candidates);
+    return candidates;
   }
   categoryValues(entity: ContentEntity): ReadonlySet<string> {
     const id = key(entity.id);
@@ -1421,6 +1468,51 @@ function evaluateCharacterInternal(
       ? target
       : definition;
   };
+  /**
+   * D129, a modern convenience the legacy builder lacks (it fills a select
+   * only from `default`, `grant` or `power-replace`: D20Choice.Update,
+   * `-Module-.cs` ~17475-17540): a required select with none of those whose
+   * category names records by ID and so fixes exactly `number` of them, the
+   * provider aside, all entitled, takes them as it would a default. An
+   * optional select stays the player's (Signs of Influence).
+   */
+  /** The records a select's category of record IDs fixes, when they are
+   *  exactly as many as it picks (`EvaluatedChoice.onlyOption`). */
+  const fixedOnlyCandidates = (
+    rule: SelectRule,
+    provider: CharacterOccurrence,
+  ): readonly ContentEntity[] | undefined => {
+    if (
+      rule.category === undefined ||
+      rule.countFormula !== undefined ||
+      rule.number < 1
+    )
+      return undefined;
+    const fixed = index
+      .fixedSelectCandidates(rule.type, rule.category)
+      ?.filter((candidate) => key(candidate.id) !== key(provider.definitionId));
+    return fixed !== undefined && fixed.length === rule.number
+      ? fixed
+      : undefined;
+  };
+  const onlyCandidates = (
+    rule: SelectRule,
+    provider: CharacterOccurrence,
+  ): readonly ContentEntity[] | undefined => {
+    if (
+      rule.optional ||
+      rule.existing ||
+      rule.defaultId !== undefined ||
+      rule.grant !== undefined ||
+      rule.countFormula !== undefined ||
+      rule.prepare !== undefined ||
+      rule.spellbook !== undefined ||
+      ["build", "class build"].includes(key(rule.type))
+    )
+      return undefined;
+    const fixed = fixedOnlyCandidates(rule, provider);
+    return fixed?.every(isSourceEntitled) === true ? fixed : undefined;
+  };
   const defaultName = (rule: SelectRule): string | undefined => {
     if (rule.defaultId === undefined) return undefined;
     const textKey = /^\[([^\]]+)\]$/.exec(rule.defaultId)?.[1];
@@ -2021,9 +2113,27 @@ function evaluateCharacterInternal(
           namedDrops.push(rule);
           for (const candidate of occurrences)
             if (droppedBy(rule, candidate)) dropped.add(candidate.id);
-        } else if (rule.kind === "select" && rule.defaultId !== undefined) {
-          const target = index.find(rule.defaultId, rule.type);
-          if (target === undefined || !isSourceEntitled(target)) continue;
+        } else if (
+          rule.kind === "select" &&
+          (rule.defaultId !== undefined ||
+            onlyCandidates(rule, occurrence) !== undefined)
+        ) {
+          // A rule default, or (D129) the only records a required select
+          // can take: filled unsaved, stored only when the player changes it.
+          const only =
+            rule.defaultId === undefined
+              ? onlyCandidates(rule, occurrence)
+              : undefined;
+          const target =
+            rule.defaultId === undefined
+              ? undefined
+              : index.find(rule.defaultId, rule.type);
+          if (
+            only === undefined &&
+            (target === undefined || !isSourceEntitled(target))
+          )
+            continue;
+          const fillTag = only === undefined ? "default" : "only";
           for (
             let choiceIndex = 0;
             choiceIndex < selectSlotCount(rule, occurrence);
@@ -2035,7 +2145,7 @@ function evaluateCharacterInternal(
                 candidate.ruleOrdinal === rule.source.ordinal &&
                 (candidate.choiceIndex ?? 0) === choiceIndex,
             );
-            const defaultId = `${occurrence.id}:default:${rule.source.ordinal}:${choiceIndex}`;
+            const defaultId = `${occurrence.id}:${fillTag}:${rule.source.ordinal}:${choiceIndex}`;
             if (
               displacedIds.has(defaultId) ||
               occurrences.some(
@@ -2048,9 +2158,21 @@ function evaluateCharacterInternal(
               )
             )
               continue;
+            const fill =
+              target ??
+              only?.find(
+                (candidate) =>
+                  ![...occurrences, ...additions].some(
+                    (sibling) =>
+                      sibling.parentId === occurrence.id &&
+                      sibling.ruleOrdinal === rule.source.ordinal &&
+                      key(sibling.definitionId) === key(candidate.id),
+                  ),
+              );
+            if (fill === undefined) continue;
             additions.push({
               id: defaultId,
-              definitionId: target.id,
+              definitionId: fill.id,
               acquiredLevel: Math.max(
                 occurrence.acquiredLevel,
                 rule.source.level.minimum,
@@ -3477,6 +3599,9 @@ function evaluateCharacterInternal(
         ...(rule.spellbook === undefined ? {} : { spellbook: rule.spellbook }),
         optional:
           rule.optional || ["build", "class build"].includes(key(rule.type)),
+        ...(rule.existing || fixedOnlyCandidates(rule, occurrence) === undefined
+          ? {}
+          : { onlyOption: true as const }),
         ...(selected === undefined
           ? {}
           : { selectedOccurrenceId: selected.id }),

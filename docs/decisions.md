@@ -5903,3 +5903,43 @@ description never names Bluff. The card a player inspects said nothing of it.
   Divine Spark Constitution, pact weapons, Callidyrr Dragoon weapon picks),
   2 hybrid classes, and the Escaped Slave theme. Races, racial traits,
   backgrounds and background choices state everything they grant.
+
+### D129 — A select the content fixes to its only records
+
+Status: accepted (2026-11-22, owner request: a level-1 Skald's Signs of
+Influence was a one-row table to click).
+
+The legacy builder fills a select by itself only from its `default` or
+`grant` attribute or a `power-replace` target (D20Choice.Update,
+`-Module-.cs` ~17475-17540; UpdateReplacement ~16945); a single legal
+candidate is left for the player or the Auto pick buttons
+(`D20Choice.AutoComplete` ~8380, UI-only). The modern builder diverges, as
+a convenience, only where the content fixes the answer:
+
+- **Which selects.** A category of record IDs only (`ID_A|ID_B`, no `$$`
+  prefix or negation) whose records of the select's type, the provider
+  aside, are exactly `number` (`EvaluatedChoice.onlyOption`). A category by
+  name or a dynamic one is never a candidate: its one eligible pick depends
+  on the character (a Ranger's Dungeoneering once Nature is trained, a
+  background's one Background Benefit), and filling it would lock the
+  player in once another pick changes.
+- **Required ones are filled, unsaved.** Like a rule default
+  (`<provider>:only:<ordinal>:<index>`), so legacy saves without the pick
+  load silently, the pick is resolved and nothing is stored until the
+  player changes it; a saved pick in the slot wins. Export treats it as a
+  default. Sentinel's Wolf/Bear Companion and the Renegade Red Wizard
+  Apprentice/Expert picks; no sample save changes.
+- **Optional ones stay the player's.** Signs of Influence is "an optional
+  class feature … if you and your DM agree" (Heroes of the Feywild, its
+  record's flavor), and taking it opens two required sign choices; filling
+  it would make every new bard and skald incomplete and leave nothing to
+  store when the player declines. The Build tab shows it as one line
+  (`OnlyOptionChoice`): the record's name (it opens the card in the detail
+  pane), "Optional", and a "Take" toggle button (`aria-pressed`) that
+  stores an ordinary selection or clears it. The note is the generic
+  "Optional": the other such records (Beastwalker Circle's druid dailies,
+  Assassin's Strike (Hybrid)'s upgrade) are trades, not DM permissions, and
+  the card carries each record's own text.
+- **Not state-dependent slots.** A choice that is down to one eligible
+  candidate only because of the character (Background Benefit) keeps its
+  table: its unavailable-options toggle and house-rule picks still apply.
