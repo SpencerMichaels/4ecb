@@ -66,8 +66,11 @@ function PrintRuleLines({
   };
   return fields.map((field, index) => (
     <div
-      className={`print-card-rule-line${(index === 0 ? separateFirst : !sameLogicalGroup(fields[index - 1]?.label ?? "", field.label)) ? " starts-section" : ""}`}
+      className={`print-card-rule-line${(index === 0 ? separateFirst : !sameLogicalGroup(fields[index - 1]?.label ?? "", field.label)) ? " starts-section" : ""}${field.inactiveFeature === undefined ? "" : " is-inactive-feature"}`}
       key={`${field.label}-${index}`}
+      {...(field.inactiveFeature === undefined
+        ? {}
+        : { title: `Needs ${field.inactiveFeature}` })}
     >
       <strong>{field.label.trim()}:</strong>{" "}
       <CardText
@@ -75,6 +78,12 @@ function PrintRuleLines({
         characterLevel={characterLevel}
         textPresentation={textPresentation}
       />
+      {field.inactiveFeature === undefined ? null : (
+        <span className="visually-hidden">
+          {" "}
+          (inactive: needs {field.inactiveFeature})
+        </span>
+      )}
     </div>
   ));
 }

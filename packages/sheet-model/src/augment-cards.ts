@@ -66,12 +66,13 @@ function authoredAugmentBlocks(
 ): { readonly augment: string; readonly fields: SheetValue[] }[] {
   const blocks: { augment: string; fields: SheetValue[] }[] = [];
   let open: { augment: string; fields: SheetValue[] } | undefined;
-  for (const { label, value } of fields) {
+  for (const field of fields) {
+    const { label, value } = field;
     if (key(label) === "augment") {
       open = { augment: value.trim(), fields: [] };
       blocks.push(open);
     } else if (open !== undefined && /^\s/.test(label))
-      open.fields.push({ label: label.trim(), value });
+      open.fields.push({ ...field, label: label.trim() });
     else open = undefined;
   }
   return blocks;
@@ -85,7 +86,7 @@ function differingFields(base: SheetCard, version: SheetCard): SheetValue[] {
   );
   return version.fields
     .filter(({ label, value }) => baseValues.get(key(label)) !== value.trim())
-    .map(({ label, value }) => ({ label: label.trim(), value }));
+    .map((field) => ({ ...field, label: field.label.trim() }));
 }
 
 interface Numbers {

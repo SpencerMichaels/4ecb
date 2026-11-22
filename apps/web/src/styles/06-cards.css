@@ -291,6 +291,15 @@
 .print-card-rule-line.starts-section {
   margin-top: var(--print-card-section-gap);
 }
+/* A rider keyed to a feature the character doesn't have (a bard's other
+   Virtue): builder panes show it muted and struck through; the printed
+   sheet leaves it out. The ink stays at a readable contrast on both
+   themes' card paper. */
+.print-card-rule-line.is-inactive-feature {
+  color: color-mix(in srgb, var(--card-ink) 65%, var(--card-paper));
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
 .print-card-body > .print-card-attack-section:first-child {
   margin-top: -0.035in;
 }

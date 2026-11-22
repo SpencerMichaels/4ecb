@@ -126,3 +126,24 @@ export function irrelevantFeatureClauseNames(
   }
   return hidden;
 }
+
+/**
+ * Marks a card's rider lines keyed to a class feature the character proved
+ * not to have (`irrelevantFeatureClauseNames`, e.g. a bard with Virtue of
+ * Valor's "Virtue of Cunning:" line): `inactiveFeature` names the feature
+ * the line needs. The printed sheet drops marked lines
+ * (`withoutInactiveFeatureClauses`); builder panes show them struck through.
+ */
+export function markInactiveFeatureClauses<
+  Field extends { readonly label: string },
+>(
+  fields: readonly Field[],
+  irrelevant: ReadonlySet<string>,
+): (Field & { readonly inactiveFeature?: string })[] {
+  if (irrelevant.size === 0) return [...fields];
+  return fields.map((field) =>
+    irrelevant.has(featureClauseKey(field.label))
+      ? { ...field, inactiveFeature: field.label.trim() }
+      : field,
+  );
+}

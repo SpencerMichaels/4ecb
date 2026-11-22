@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { SheetCard } from "@4ecb/sheet-model";
 
 import { PowerCard } from "./PowerCard";
+import { appStyles } from "./test-styles";
 import { dotted } from "./test-dot-list";
 
 const card: SheetCard = {
@@ -22,6 +23,35 @@ const card: SheetCard = {
 };
 
 describe("panel power card", () => {
+  it("shows a rider for a feature the character lacks muted, struck and named", () => {
+    const markup = renderToStaticMarkup(
+      createElement(PowerCard, {
+        card: {
+          ...card,
+          fields: [
+            ...card.fields,
+            {
+              label: "Virtue of Cunning",
+              value: "Slide the target 1 square.",
+              inactiveFeature: "Virtue of Cunning",
+            },
+          ],
+        },
+        characterLevel: 1,
+        layout: "panel",
+      }),
+    );
+    expect(markup).toMatch(
+      /<div class="print-card-rule-line[^"]* is-inactive-feature" title="Needs Virtue of Cunning"><strong>Virtue of Cunning:<\/strong>/,
+    );
+    expect(markup).toContain(
+      '<span class="visually-hidden"> (inactive: needs Virtue of Cunning)</span>',
+    );
+    expect(appStyles).toMatch(
+      /\.print-card-rule-line\.is-inactive-feature \{[^}]*color: color-mix\(in srgb, var\(--card-ink\) 65%, var\(--card-paper\)\);[^}]*text-decoration: line-through;/,
+    );
+  });
+
   it("puts flavor directly under the name, before every band", () => {
     const markup = renderToStaticMarkup(
       createElement(PowerCard, {

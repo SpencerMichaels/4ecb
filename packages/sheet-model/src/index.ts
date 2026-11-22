@@ -43,8 +43,8 @@ import {
 } from "@4ecb/rules-engine";
 
 import {
-  featureClauseKey,
   irrelevantFeatureClauseNames,
+  markInactiveFeatureClauses,
 } from "./power-feature-clauses";
 import {
   creatureRecord,
@@ -371,6 +371,13 @@ export const SHEET_IDENTITY_TYPES = [
 export interface SheetValue {
   readonly label: string;
   readonly value: string;
+  /**
+   * A power card's rider line keyed to a class feature the character
+   * doesn't have (`markInactiveFeatureClauses`): the feature it needs.
+   * Only builder panes carry these lines (struck through); the sheet
+   * model's cards drop them.
+   */
+  readonly inactiveFeature?: string;
 }
 
 /** A features-section row; choices made under it show on the row. */
@@ -661,29 +668,60 @@ function withChannelDivinityUsage(
 }
 
 /**
+ * The printed sheet's card: without the rider lines keyed to a feature the
+ * character doesn't have (`markInactiveFeatureClauses`), which only
+ * builder panes show.
+ */
+function withoutInactiveFeatureClauses(card: SheetCard): SheetCard {
+  const active = (field: SheetValue) => field.inactiveFeature === undefined;
+  if (
+    card.fields.every(active) &&
+    (card.augments ?? []).every((augment) => augment.fields.every(active))
+  )
+    return card;
+  return {
+    ...card,
+    fields: card.fields.filter(active),
+    ...(card.augments === undefined
+      ? {}
+      : {
+          augments: card.augments.map((augment) => ({
+            ...augment,
+            fields: augment.fields.filter(active),
+          })),
+        }),
+  };
+}
+
+/**
  * How an augmentable power's version cards fold into one card (D118): the
  * parent's authored fields, filtered and personalized as a power card's.
  */
 function augmentCardParts(
   lookup: (id: string) => ContentEntity | undefined,
   personalize: (text: string) => string,
-  keep: (label: string) => boolean = () => true,
+  irrelevantFeatureClauses: ReadonlySet<string> = new Set(),
   prerequisiteLines?: Readonly<Record<string, string>>,
 ): AugmentCardParts {
   return {
     lookup,
     parentFields: (parent) =>
-      [...parent.specifics]
-        .sort((left, right) => left.ordinal - right.ordinal)
-        .filter(
-          (specific) =>
-            isUserFacingPowerField(specific) &&
-            !CARD_HEADER_POWER_FIELDS.has(
-              specific.name.trim().toLocaleLowerCase(),
-            ) &&
-            keep(specific.name),
-        )
-        .map(({ name, value }) => ({ label: name, value: personalize(value) })),
+      markInactiveFeatureClauses(
+        [...parent.specifics]
+          .sort((left, right) => left.ordinal - right.ordinal)
+          .filter(
+            (specific) =>
+              isUserFacingPowerField(specific) &&
+              !CARD_HEADER_POWER_FIELDS.has(
+                specific.name.trim().toLocaleLowerCase(),
+              ),
+          )
+          .map(({ name, value }) => ({
+            label: name,
+            value: personalize(value),
+          })),
+        irrelevantFeatureClauses,
+      ),
     presentation: (parent) => entityPresentation(parent, prerequisiteLines),
   };
 }
@@ -1359,15 +1397,14 @@ function evaluatedPowerCards(
   const variantName = powerVariantName(power, inventoryNames);
   // A summon's creature is its own card (D111).
   const creatureFields = summonCreatureFieldNames(entity);
-  const commonFields: SheetValue[] = [
-    ...(entity === undefined
+  const commonFields: SheetValue[] = markInactiveFeatureClauses(
+    (entity === undefined
       ? []
       : evaluatedEntityFields(entity, evaluation.overlays)
     )
       .filter(
         ({ label }) =>
           !creatureFields.has(label) &&
-          !irrelevantFeatureClauses.has(featureClauseKey(label)) &&
           !["power usage", "action type", "keywords"].includes(
             label.toLocaleLowerCase(),
           ),
@@ -1376,7 +1413,8 @@ function evaluatedPowerCards(
         label,
         value: personalize(value),
       })),
-  ];
+    irrelevantFeatureClauses,
+  );
   const variants: readonly SheetPowerVariant[] = power.variants
     .filter((variant) => !proficientEquipmentOnly || variant.proficient)
     .map((variant) => ({
@@ -1530,7 +1568,11 @@ function evaluatedPowerCards(
       ...(variants.length === 0 || rowsOnCreature ? {} : { variants }),
       ...(additionalEffects.length > 0 ? { additionalEffects } : {}),
       fields: commonFields,
-      ...(foldsIntoCreature(entity, commonFields, additionalEffects)
+      ...(foldsIntoCreature(
+        entity,
+        commonFields.filter((field) => field.inactiveFeature === undefined),
+        additionalEffects,
+      )
         ? { foldedIntoCreature: true }
         : {}),
       ...(power.unsupported.length === 0
@@ -1604,6 +1646,9 @@ export function authoredSheetPowerCard(
   personalize: (text: string) => string = (text) => text,
   lookup?: (id: string) => ContentEntity | undefined,
   prerequisiteLines?: Readonly<Record<string, string>>,
+  /** The character's irrelevant feature clauses, whose lines are marked
+   *  inactive (`markInactiveFeatureClauses`). */
+  irrelevantFeatureClauses: ReadonlySet<string> = new Set(),
 ): SheetCard {
   const field = (name: string) =>
     entity.specifics
@@ -1622,11 +1667,15 @@ export function authoredSheetPowerCard(
     ...(usage === undefined ? {} : { usage }),
     ...(actionType === undefined ? {} : { actionType }),
     ...(keywords === undefined ? {} : { keywords }),
-    fields: evaluatedEntityFields(entity, [])
-      .filter(
-        ({ label }) => !CARD_HEADER_POWER_FIELDS.has(label.toLocaleLowerCase()),
-      )
-      .map(({ label, value }) => ({ label, value: personalize(value) })),
+    fields: markInactiveFeatureClauses(
+      evaluatedEntityFields(entity, [])
+        .filter(
+          ({ label }) =>
+            !CARD_HEADER_POWER_FIELDS.has(label.toLocaleLowerCase()),
+        )
+        .map(({ label, value }) => ({ label, value: personalize(value) })),
+      irrelevantFeatureClauses,
+    ),
     ...entityPresentation(entity, prerequisiteLines),
     ...powerRecordParts(entity, lookup, [], personalize),
   };
@@ -1699,7 +1748,7 @@ export function createSheetPowerCardFinder(
   const augmentParts = augmentCardParts(
     records.lookup,
     personalize,
-    (label) => !irrelevantFeatureClauses.has(featureClauseKey(label)),
+    irrelevantFeatureClauses,
     evaluation.prerequisiteLines,
   );
   const singleCard = (
@@ -1713,6 +1762,7 @@ export function createSheetPowerCardFinder(
             personalize,
             records.lookup,
             evaluation.prerequisiteLines,
+            irrelevantFeatureClauses,
           ),
           entity,
         )
@@ -2782,10 +2832,10 @@ export function buildEvaluatedSheetModel(
         augmentCardParts(
           powerRecords.lookup,
           personalizePowerText,
-          (label) => !irrelevantFeatureClauses.has(featureClauseKey(label)),
+          irrelevantFeatureClauses,
           evaluation.prerequisiteLines,
         ),
-      ),
+      ).map(withoutInactiveFeatureClauses),
       // A god fragment's ability is in its own fields, not a Power record.
       ...godFragmentPowerCards(active.map(({ entity }) => entity)),
     ],

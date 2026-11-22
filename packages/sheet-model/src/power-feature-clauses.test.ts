@@ -5,7 +5,7 @@ import {
   featureClauseKey,
   irrelevantFeatureClauseNames,
 } from "./power-feature-clauses";
-import { buildEvaluatedSheetModel } from "./index";
+import { buildEvaluatedSheetModel, createSheetPowerCardFinder } from "./index";
 
 function feature(
   id: string,
@@ -269,5 +269,52 @@ describe("feature-gated power clauses", () => {
       "Unrelated feature",
     ]);
     expect(power.specifics).toHaveLength(4);
+  });
+  it("marks the inactive lines on builder cards, owned or only considered", () => {
+    const power: ContentEntity = {
+      ...feature("POWER", "Synthetic power"),
+      type: "Power",
+      specifics: [
+        { name: "Effect", value: "Base.", ordinal: 0, extraAttributes: [] },
+        { name: "Option A", value: "Mine.", ordinal: 1, extraAttributes: [] },
+        { name: "Option B", value: "Other.", ordinal: 2, extraAttributes: [] },
+      ],
+    };
+    const owned = {
+      definitionId: power.id,
+      name: power.name,
+      keywords: [],
+      recoveries: [],
+      variants: [],
+      unsupported: [],
+    };
+    const finder = createSheetPowerCardFinder(
+      { ...evaluation, powers: [owned] },
+      [...content, power],
+    );
+    const expected = [
+      { label: "Effect", value: "Base." },
+      { label: "Option A", value: "Mine." },
+      { label: "Option B", value: "Other.", inactiveFeature: "Option B" },
+    ];
+    expect(finder(power, owned).fields).toEqual(expected);
+    // A candidate the character doesn't own: the authored card, same rule.
+    expect(
+      createSheetPowerCardFinder(evaluation, [...content, power])(
+        power,
+        undefined,
+      ).fields,
+    ).toEqual(expected);
+    // An open choice proves nothing: every line stays active.
+    const open = { ...evaluation.choices[0]! };
+    delete open.selectedOccurrenceId;
+    expect(
+      createSheetPowerCardFinder({ ...evaluation, choices: [open] }, [
+        ...content,
+        power,
+      ])(power, undefined).fields.some(
+        (field) => field.inactiveFeature !== undefined,
+      ),
+    ).toBe(false);
   });
 });
