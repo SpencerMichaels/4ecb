@@ -437,7 +437,7 @@ describe("build overview by slot", () => {
       direction: "ascending",
     });
     expect(band(bands, "Powers")).toEqual([
-      "L3 Replacement — Burning Hands (replaced Spinning Sweep at L3)",
+      "L3 Power Swap — Burning Hands (replaced Spinning Sweep at L3)",
     ]);
   });
 

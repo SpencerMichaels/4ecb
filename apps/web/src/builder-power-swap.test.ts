@@ -143,6 +143,7 @@ describe("level-progression power swaps", () => {
     const retrain = swapChoice("level-15", 15, {
       ruleOrdinal: 1,
       optional: true,
+      retraining: true,
     });
     expect(powerSwapPresentation(retrain, evaluation, byId)).toBeUndefined();
     expect(contextualChoiceTitle(retrain, evaluation, byId)).toBe(

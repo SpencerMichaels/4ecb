@@ -15,6 +15,7 @@ import {
   presentationUnitTitle,
   presentLevelChoices,
   repeatedChoiceGroupTitle,
+  sourcedChoiceTitle,
 } from "./builder-ui";
 
 // Owner rule (2026-11-21): a choice a feature, feat, item, racial trait or
@@ -69,6 +70,43 @@ const providers = {
     "Aspects of the Wild (Hunter)",
     "Class Feature",
   ),
+  mage: entity(
+    "FEATURE_MAGE_DAILY",
+    "Level 7 Mage Daily Powers",
+    "Class Feature",
+  ),
+  hexblade: entity(
+    "FEATURE_HEXBLADE_DAILY",
+    "Level 7 Hexblade Daily Power",
+    "Class Feature",
+  ),
+  elementalist: entity(
+    "FEATURE_ELEMENTALIST_UTILITY",
+    "Level 7 Elementalist Utility Power",
+    "Class Feature",
+  ),
+  priest: entity(
+    "FEATURE_PRIEST",
+    "Level 1 Ordained Priest Feature",
+    "Class Feature",
+  ),
+  ghost: entity(
+    "FEATURE_GHOST",
+    "Level 1 Ghost of the Past Starting Feature",
+    "Class Feature",
+  ),
+  spellbook: entity("FEATURE_SPELLBOOK", "Spellbook", "Class Feature"),
+  swordMagic: entity("FEAT_SWORD_MAGIC", "Student of Sword Magic", "Feat"),
+  novice: entity("FEAT_NOVICE", "Novice Power", "Feat"),
+};
+/** How each provider came to the character: a class feature the class
+ *  grants, else (absent) a top-level occurrence. */
+const occurrenceLinks: Partial<
+  Record<keyof typeof providers, { kind: string; parentId: string }>
+> = {
+  spellbook: { kind: "grant", parentId: "class" },
+  mage: { kind: "grant", parentId: "class" },
+  swordMagic: { kind: "choice", parentId: "level" },
 };
 const encounters = [
   power("POWER_E1", "Synthetic Strike", "Encounter"),
@@ -172,6 +210,25 @@ const choices = {
       candidates: atWillCandidates,
     }),
   ),
+  mage: [0, 1].map((ruleOrdinal) =>
+    slot(`mage-${ruleOrdinal}`, "mage", "Power", {
+      ruleOrdinal,
+      name: "Power Daily 7",
+    }),
+  ),
+  hexblade: slot("hexblade", "hexblade", "Power", { name: "Power Daily 7" }),
+  elementalist: slot("elementalist", "elementalist", "Power", {
+    name: "Power Utility 7",
+  }),
+  priest: slot("priest", "priest", "Power", { name: "Power Encounter 7" }),
+  ghost: slot("ghost", "ghost", "Language"),
+  classSpell: slot("class-spell", "spellbook", "Power", {
+    spellbook: "Power Daily 7",
+  }),
+  featSpell: slot("feat-spell", "swordMagic", "Power", {
+    spellbook: "Power Daily 7",
+  }),
+  novice: slot("novice", "novice", "Replacement"),
 };
 
 const allChoices = Object.values(choices).flat();
@@ -183,6 +240,7 @@ const evaluation = {
       id,
       definitionId: record.id,
       acquiredLevel: 1,
+      ...occurrenceLinks[id as keyof typeof providers],
     })),
     { id: "picked-strike", definitionId: encounters[0]!.id },
   ],
@@ -247,14 +305,49 @@ describe("a choice's source in its title", () => {
   });
 
   it("names a repeated group's source after its plural usage", () => {
-    // A source whose name has parentheses of its own nests them.
+    // A source whose name has parentheses of its own never nests them.
     expect(repeatedChoiceGroupTitle(choices.hunter, evaluation, byId)).toBe(
-      "At-Will Powers (Aspects of the Wild (Hunter))",
+      "At-Will Powers (Aspects of the Wild: Hunter)",
     );
     const presentation = presentLevelChoices(allChoices);
     expect(
       presentationUnitTitle(choices.hunter, presentation, evaluation, byId),
-    ).toBe("At-Will Powers (Aspects of the Wild (Hunter))");
+    ).toBe("At-Will Powers (Aspects of the Wild: Hunter)");
+  });
+
+  it("drops a source's level prefix and trailing Feature type word", () => {
+    expect(title(choices.priest)).toBe("Encounter Power (Ordained Priest)");
+    expect(title(choices.ghost)).toBe("Language (Ghost of the Past)");
+  });
+
+  it("drops the words a level-progression source repeats from its slot", () => {
+    expect(choices.mage.map(title)).toEqual([
+      "Daily Power 1 (Mage)",
+      "Daily Power 2 (Mage)",
+    ]);
+    // A source that is the slot's own name reads the same way.
+    expect(title(choices.hexblade)).toBe("Daily Power (Hexblade)");
+    expect(title(choices.elementalist)).toBe("Utility Power (Elementalist)");
+    // The Overview's card type, the same source.
+    expect(
+      sourcedChoiceTitle(
+        choices.elementalist,
+        evaluation,
+        byId,
+        "Daily Utility power",
+      ),
+    ).toBe("Daily Utility power (Elementalist)");
+  });
+
+  it("leaves the class's own spellbook slot unsourced, not a feat's", () => {
+    expect(title(choices.classSpell)).toBe("Daily Spell");
+    expect(title(choices.featSpell)).toBe(
+      "Daily Spell (Student of Sword Magic)",
+    );
+  });
+
+  it("calls a bare replacement a power swap", () => {
+    expect(title(choices.novice)).toBe("Power Swap (Novice Power)");
   });
 
   it("keeps the source on the Overview's card-type category", () => {

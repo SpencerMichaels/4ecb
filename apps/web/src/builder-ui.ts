@@ -2726,6 +2726,14 @@ export function choiceTitle(choice: EvaluatedChoice): string {
   );
   if (spellbook !== null)
     return `${spellbook[1]![0]!.toLocaleUpperCase()}${spellbook[1]!.slice(1).toLocaleLowerCase()} Spell`;
+  // A bare replacement is a power swap, the builder's word for the trade
+  // (a level's retrain keeps the Retraining tab's wording).
+  if (
+    !choice.name &&
+    choice.type.trim() === "Replacement" &&
+    !isOptionalRetrainingChoice(choice)
+  )
+    return "Power Swap";
   return choicePresentationLabel(choice.name || choice.type);
 }
 
@@ -2992,7 +3000,8 @@ function baseChoiceTitle(
   const named = contextualChoiceName(choice, evaluation, (reference) =>
     byId.get(reference.trim().toLocaleLowerCase()),
   );
-  if (named !== undefined) return { title: named, named: true };
+  if (named !== undefined)
+    return { title: cleanSourceName(named), named: true };
   return {
     title:
       unlabeledPowerChoiceTitle(choice, evaluation, byId) ?? fallback(choice),
@@ -3000,9 +3009,95 @@ function baseChoiceTitle(
   };
 }
 
+/**
+ * A feature's name as a title or source reads it: without the level
+ * progression's "Level N " prefix or a trailing "Feature" type word
+ * ("Level 1 Ghost of the Past Starting Feature" → "Ghost of the Past",
+ * "Spellscarred Harbinger Level 10 Feature" → "Spellscarred Harbinger").
+ * A plural ("Domain Features") is the feature's own name and stays.
+ */
+export function cleanSourceName(name: string): string {
+  const cleaned = name
+    .trim()
+    .replace(/^Level\s+\d+\s+/i, "")
+    .replace(/\s+(?:(?:Starting|Level\s+\d+)\s+)?Feature(?:\s+Option)?$/i, "")
+    .trim();
+  return cleaned === "" ? name.trim() : cleaned;
+}
+
+/** A name set inside a title's parentheses, without nesting them: "Aspects
+ *  of the Wild (Hunter)" reads "Aspects of the Wild: Hunter". */
+function parenthesizedName(name: string): string {
+  return name.replace(/\s*\(([^()]+)\)$/, ": $1");
+}
+
+/** A power usage phrase ("Daily Power", "Utility Powers", "At-Will
+ *  Spell"), the part of a level-progression feature's name its slot's
+ *  title already says. */
+const USAGE_PHRASE =
+  /(?:At-Will|Encounter|Daily|Utility)\s+(?:Power|Spell)s?/gi;
+
+/** The usage phrases `text` holds, lowercased and singular. */
+function usagePhrases(text: string): Set<string> {
+  return new Set(
+    [...text.matchAll(USAGE_PHRASE)].map(([phrase]) =>
+      phrase.toLocaleLowerCase().replace(/\s+/g, " ").replace(/s$/, ""),
+    ),
+  );
+}
+
+/**
+ * `source` without the usage phrases `title` already says ("Mage Daily
+ * Powers" under "Daily Power 1" → "Mage", "Elementalist Utility Power"
+ * under "Daily Utility power" → "Elementalist"): "" when nothing else is
+ * left, `source` itself when it repeats none.
+ */
+function withoutTitleUsage(source: string, title: string): string {
+  const said = usagePhrases(title);
+  if (said.size === 0) return source;
+  return source
+    .replace(USAGE_PHRASE, (phrase) =>
+      said.has(
+        phrase.toLocaleLowerCase().replace(/\s+/g, " ").replace(/s$/, ""),
+      )
+        ? ""
+        : phrase,
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Whether `occurrence` is a feature its unsourced provider (the class, race
+ * or level) grants outright, through grants alone, never a pick.
+ */
+function grantedByOwnSlot(
+  occurrence: EvaluatedCharacter["occurrences"][number],
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+): boolean {
+  let current: EvaluatedCharacter["occurrences"][number] | undefined =
+    occurrence;
+  const seen = new Set<string>();
+  while (current?.kind === "grant" && !seen.has(current.id)) {
+    seen.add(current.id);
+    const parentId: string | undefined = current.parentId;
+    current = evaluation.occurrences.find(({ id }) => id === parentId);
+    const type = byId
+      .get(current?.definitionId.trim().toLocaleLowerCase() ?? "")
+      ?.type.trim()
+      .toLocaleLowerCase();
+    if (type !== undefined && UNSOURCED_PROVIDER_TYPES.has(type)) return true;
+  }
+  return false;
+}
+
 /** The feature, feat, item, racial trait or paragon path that makes
  *  `choice`, when it is not one of the character's own slots; `internal`
- *  for a builder-mechanics element (Augment Powers, Background Benefit). */
+ *  for a builder-mechanics element (Augment Powers, Background Benefit).
+ *  A spellbook slot a feature of the class itself grants ("Daily Spell",
+ *  the wizard's Spellbook) is the class's own too; a feat's spellbook slot
+ *  keeps its source ("Daily Spell (Student of Sword Magic)"). */
 function choiceSource(
   choice: EvaluatedChoice,
   evaluation: EvaluatedCharacter,
@@ -3018,11 +3113,16 @@ function choiceSource(
       ? undefined
       : byId.get(provider.definitionId.trim().toLocaleLowerCase());
   const type = entity?.type.trim().toLocaleLowerCase();
-  return entity === undefined ||
+  if (
+    provider === undefined ||
+    entity === undefined ||
     type === undefined ||
-    UNSOURCED_PROVIDER_TYPES.has(type)
-    ? undefined
-    : { name: entity.name, internal: type === "internal" };
+    UNSOURCED_PROVIDER_TYPES.has(type) ||
+    (choice.spellbook !== undefined &&
+      grantedByOwnSlot(provider, evaluation, byId))
+  )
+    return undefined;
+  return { name: entity.name, internal: type === "internal" };
 }
 
 /** Whether `text` holds `phrase` as whole words (a plural too: "Level 1
@@ -3069,11 +3169,14 @@ function siblingChoices(
 /**
  * A generic title with its source named, so a feature's slot never reads
  * like the level's own (D113 Build tab, owner rule 2026-11-21): "Daily
- * Power (Master of Story and Song)". A source that already names the title
- * heads it alone ("Bonus Feat", "Level 1 Hexblade Daily Power"), a title
- * that names its source stays as it is, and the provider's separate
- * same-titled selects are numbered ("Encounter Power 2 (Channel
- * Divinity)"). `generic` replaces the generic title in the result (the
+ * Power (Master of Story and Song)". The source reads without a "Level N"
+ * prefix or "Feature" type word (`cleanSourceName`), without the usage
+ * phrase the title already says ("Daily Power (Hexblade)" for "Level 1
+ * Hexblade Daily Power") and without nested parentheses ("Aspects of the
+ * Wild: Hunter"). Another source that already names the title heads it
+ * alone ("Bonus Feat"), a title that names its source stays as it is, and
+ * the provider's separate same-titled selects are numbered ("Encounter
+ * Power 2 (Channel Divinity)", "Daily Power 1 (Mage)"). `generic` replaces the generic title in the result (the
  * Overview's card type) without changing how siblings are counted.
  */
 export function sourcedChoiceTitle(
@@ -3097,7 +3200,6 @@ function sourcedTitle(
     ? { name: base.title, internal: false }
     : choiceSource(choice, evaluation, byId);
   if (found === undefined) return generic ?? base.title;
-  const source = found.name;
   const siblings = siblingChoices(
     choice,
     base.title,
@@ -3120,17 +3222,24 @@ function sourcedTitle(
     );
     const own = asks[position - 1]!;
     return new Set(asks).size === asks.length && !holdsPhrase(base.title, own)
-      ? `${own} (${base.title})`
+      ? `${own} (${parenthesizedName(base.title)})`
       : `${base.title} ${position}`;
   }
   const title = generic ?? base.title;
-  if (position !== undefined) return `${title} ${position} (${source})`;
+  const named = cleanSourceName(found.name);
+  // A level-progression feature named for its slot ("Level 1 Mage Daily
+  // Powers") reads by what is left ("Daily Power 1 (Mage)").
+  const source = withoutTitleUsage(named, title);
+  const numbered = position === undefined ? title : `${title} ${position}`;
+  if (source === "") return numbered;
+  if (position !== undefined || source !== named)
+    return `${numbered} (${parenthesizedName(source)})`;
   if (holdsPhrase(title, source)) return title;
   if (holdsPhrase(source, title)) return source;
   // A builder-mechanics element is nothing the player picked: it only
   // lends its name when that is the better title.
   if (found.internal) return title;
-  return `${title} (${source})`;
+  return `${title} (${parenthesizedName(source)})`;
 }
 
 export function contextualChoiceTitle(
