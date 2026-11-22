@@ -338,4 +338,28 @@ Choose a Skill for +2 Bonus
   <AppendNodes internal-id="ID_INTERNAL_SKILL_TRAINING_INSIGHT">
     <Category>ID_FMP_HYBRID_CLASS_894</Category>
   </AppendNodes>
+
+  <!-- Aerenal Arcanist (Eberron Player's Guide, 09-feats.part): the feat
+       gives one extra arcane utility power of each utility level the
+       character gains (EPG benefit), and CBLoader adds a
+       requires="Mage" twin of each spellbook select. The level 16 and 22
+       twins were copied from the level 2 one unchanged (Category
+       "arcane,utility,2" Level="2"), so a Mage got three extra level 2
+       utility picks at level 2 and none at 16 or 22 (legacy included; the
+       stock record has no twins). Restore the series. -->
+  <RemoveNodes internal-id="ID_FMP_FEAT_1371"><rules /></RemoveNodes>
+  <AppendNodes internal-id="ID_FMP_FEAT_1371">
+    <rules>
+      <select type="Power" number="1" Category="arcane,utility,2" spellbook="Power Utility 2" Level="2" />
+      <select type="Power" number="1" Category="arcane,utility,2" Level="2" requires="Mage" />
+      <select type="Power" number="1" Category="arcane,utility,6" spellbook="Power Utility 6" Level="6" />
+      <select type="Power" number="1" Category="arcane,utility,6" Level="6" requires="Mage" />
+      <select type="Power" number="1" Category="arcane,utility,10" spellbook="Power Utility 10" Level="10" />
+      <select type="Power" number="1" Category="arcane,utility,10" Level="10" requires="Mage" />
+      <select type="Power" number="1" Category="arcane,utility,16" spellbook="Power Utility 16" Level="16" />
+      <select type="Power" number="1" Category="arcane,utility,16" Level="16" requires="Mage" />
+      <select type="Power" number="1" Category="arcane,utility,22" spellbook="Power Utility 22" Level="22" />
+      <select type="Power" number="1" Category="arcane,utility,22" Level="22" requires="Mage" />
+    </rules>
+  </AppendNodes>
 </D20Rules>
