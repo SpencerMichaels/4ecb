@@ -14,6 +14,7 @@ import {
   abilityScoreAdjustment,
   accordionPicksSummary,
   choicesAtLevel,
+  choiceTitle,
   contextualChoiceTitle,
   isAbilityIncreaseChoiceType,
   isBuildPresetChoice,
@@ -220,9 +221,10 @@ function retrainKind(
 }
 
 /**
- * A lone power slot whose Build-tab heading is the bare "Power" reads as its
- * pick's card type instead ("Encounter Utility power"), so the level's
- * powers say which kind each is; every other title is the Build tab's.
+ * A lone power slot whose rule has no label (the Build tab heads it by its
+ * powers' usage, "Utility Power") reads as its pick's card type instead
+ * ("Encounter Utility power"), so the level's powers say which kind each
+ * is; every other title is the Build tab's.
  */
 function powerSlotTitle(
   title: string,
@@ -230,7 +232,7 @@ function powerSlotTitle(
   evaluation: EvaluatedCharacter,
   byId: ReadonlyMap<string, ContentEntity>,
 ): string {
-  if (unit.length !== 1 || title !== "Power") return title;
+  if (unit.length !== 1 || choiceTitle(unit[0]!) !== "Power") return title;
   const picked = selectedDefinitionId(unit[0]!, evaluation);
   const entity =
     picked === undefined ? undefined : byId.get(picked.toLocaleLowerCase());

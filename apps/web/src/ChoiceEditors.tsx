@@ -44,6 +44,7 @@ import {
   selectedOccurrence,
   retrainingCategory,
   unavailablePresentation,
+  unlabeledPowerChoiceTitle,
   unresolveEvaluatedChoiceCommand,
   type ChoiceSelectionTableKind,
 } from "./builder-ui";
@@ -1168,7 +1169,8 @@ export function ChoiceFlowSection({
             ) ??
               (choices.length > 1 && selectedRootEntity !== undefined
                 ? selectedRootEntity.name
-                : choiceTitle(root))}
+                : (unlabeledPowerChoiceTitle(root, evaluation, byId) ??
+                  choiceTitle(root)))}
           </h4>
         </div>
         {houseRule ? (

@@ -23,6 +23,7 @@ import {
   powerSwapPresentation,
   selectedCandidateDecision,
   selectedDefinitionId,
+  unlabeledPowerChoiceTitle,
   type DeityAlignmentConstraint,
   type LegacyChoiceSection,
 } from "./builder-ui";
@@ -162,7 +163,9 @@ function choiceLabel(
     swap === undefined
       ? (contextualChoiceName(choice, evaluation, (reference) =>
           byId.get(reference.trim().toLocaleLowerCase()),
-        ) ?? choiceTitle(choice))
+        ) ??
+        unlabeledPowerChoiceTitle(choice, evaluation, byId) ??
+        choiceTitle(choice))
       : `${swap.kind} power swap`;
   return selectedName === undefined
     ? `Level ${choice.level} ${kind}`

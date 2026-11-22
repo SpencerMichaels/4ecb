@@ -2737,7 +2737,8 @@ export function choiceWording(
   // a section title ("Human Bonus At-Will", "Power Daily 1"), so the choice
   // asks for its type, or the usage the title presents ("Daily Power").
   const label = choice.name?.trim() ?? "";
-  const title = choiceTitle(choice);
+  const title =
+    unlabeledPowerChoiceTitle(choice, evaluation, byId) ?? choiceTitle(choice);
   const slot =
     /^choose\s/i.test(label) ||
     (label !== "" && isInternalChoiceType(choice.type))
@@ -2939,6 +2940,7 @@ export function contextualChoiceTitle(
     contextualChoiceName(choice, evaluation, (reference) =>
       byId.get(reference.trim().toLocaleLowerCase()),
     ) ??
+    unlabeledPowerChoiceTitle(choice, evaluation, byId) ??
     choiceTitle(choice)
   );
 }
@@ -2963,6 +2965,7 @@ export function contextualTimelineChoiceTitle(
     contextualChoiceName(choice, evaluation, (reference) =>
       byId.get(reference.trim().toLocaleLowerCase()),
     ) ??
+    unlabeledPowerChoiceTitle(choice, evaluation, byId) ??
     timelineChoiceTitle(choice)
   );
 }
@@ -2977,19 +2980,27 @@ const powerGroupLabels: Readonly<Record<LegacyVisualTone, string>> = {
   neutral: "Powers",
 };
 
+/** A lone power slot headed by its usage ("Daily Power"). */
+const powerSlotLabels: Readonly<Partial<Record<LegacyVisualTone, string>>> = {
+  "at-will": "At-Will Power",
+  encounter: "Encounter Power",
+  daily: "Daily Power",
+  utility: "Utility Power",
+  item: "Item Power",
+};
+
 /**
- * A group of repeated power slots is headed by the usage its powers share:
- * its picks' once every slot has one, else its offered candidates'. Picks
- * first, so the Overview (whose evaluation lists only each slot's pick,
- * `candidateDetailLevels`) heads a filled group as the Build tab does.
+ * The usage tone power slots' powers share: their picks' once every slot
+ * has one, else their offered candidates'. Picks first, so the Overview
+ * (whose evaluation lists only each slot's pick, `candidateDetailLevels`)
+ * heads a filled slot as the Build tab does. Undefined when the powers'
+ * usages differ or nothing is known.
  */
-export function repeatedChoiceGroupTitle(
+function sharedPowerSlotTone(
   choices: readonly EvaluatedChoice[],
   evaluation: EvaluatedCharacter,
   byId: ReadonlyMap<string, ContentEntity>,
-): string {
-  if (!choices.every((choice) => choice.type.trim().toLowerCase() === "power"))
-    return choiceTitle(choices[0]!);
+): LegacyVisualTone | undefined {
   const picks = choices.map((choice) =>
     selectedDefinitionId(choice, evaluation),
   );
@@ -3007,7 +3018,40 @@ export function repeatedChoiceGroupTitle(
     }),
   );
   tones.delete("neutral");
-  return tones.size === 1 ? powerGroupLabels[[...tones][0]!] : "Powers";
+  return tones.size === 1 ? [...tones][0] : undefined;
+}
+
+/**
+ * A power slot whose rule names neither a label nor a spellbook (a class
+ * feature's, feat's or paragon path's `select type="Power"`, e.g. Master of
+ * Story and Song's daily) is headed by the usage its powers share, as the
+ * level's own slots are ("Daily Power"), never the bare type "Power".
+ * Undefined for any other choice, or when the powers' usages differ.
+ */
+export function unlabeledPowerChoiceTitle(
+  choice: EvaluatedChoice,
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+): string | undefined {
+  if (choice.type.trim().toLocaleLowerCase() !== "power") return undefined;
+  if (choiceTitle(choice) !== "Power") return undefined;
+  const tone = sharedPowerSlotTone([choice], evaluation, byId);
+  return tone === undefined ? undefined : powerSlotLabels[tone];
+}
+
+/**
+ * A group of repeated power slots is headed by the usage its powers share
+ * (`sharedPowerSlotTone`), else "Powers".
+ */
+export function repeatedChoiceGroupTitle(
+  choices: readonly EvaluatedChoice[],
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+): string {
+  if (!choices.every((choice) => choice.type.trim().toLowerCase() === "power"))
+    return choiceTitle(choices[0]!);
+  const tone = sharedPowerSlotTone(choices, evaluation, byId);
+  return tone === undefined ? "Powers" : powerGroupLabels[tone];
 }
 
 export function choiceSectionIcon(section: string): IconName {
