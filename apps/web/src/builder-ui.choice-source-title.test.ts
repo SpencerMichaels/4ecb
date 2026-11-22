@@ -12,6 +12,9 @@ import { buildOverview } from "./build-overview";
 import {
   contextualChoiceTitle,
   contextualTimelineChoiceTitle,
+  groupChoicesByLegacyWorkflow,
+  isSourcedChoice,
+  levelChoiceSections,
   presentationUnitTitle,
   presentLevelChoices,
   repeatedChoiceGroupTitle,
@@ -373,5 +376,87 @@ describe("a choice's source in its title", () => {
     expect(
       level.groups.flatMap((group) => group.rows.map((row) => row.title)),
     ).toEqual(["Encounter power (Synthetic Paragon Multiclass)"]);
+  });
+});
+
+// Owner rule (2026-11-22): a Build-tab section lists the character's own
+// slots first, in their usual order, then the ones a feature, feat, item,
+// racial trait or paragon path grants, by the order their sources appear.
+describe("own slots before sourced ones", () => {
+  const ids = (section: string, list: readonly EvaluatedChoice[]) =>
+    groupChoicesByLegacyWorkflow(list, { evaluation, byId })
+      .find((group) => group.section === section)
+      ?.choices.map(({ id }) => id);
+
+  it("classifies exactly the choices whose titles name a source", () => {
+    expect(isSourcedChoice(choices.levelEncounter, evaluation, byId)).toBe(
+      false,
+    );
+    expect(isSourcedChoice(choices.classAtWills[0]!, evaluation, byId)).toBe(
+      false,
+    );
+    expect(isSourcedChoice(choices.raceBonus, evaluation, byId)).toBe(false);
+    expect(isSourcedChoice(choices.classSpell, evaluation, byId)).toBe(false);
+    for (const choice of [
+      choices.featEncounter,
+      choices.hybridAtWill,
+      choices.bonusFeat,
+      choices.ritualFeat,
+      choices.featSpell,
+      ...choices.breath,
+    ])
+      expect(isSourcedChoice(choice, evaluation, byId)).toBe(true);
+  });
+
+  it("lists a section's own slots first, then sourced ones by source", () => {
+    expect(
+      ids("Powers", [
+        choices.featEncounter,
+        choices.channel[0]!,
+        choices.levelEncounter,
+        ...choices.classAtWills,
+        choices.hybridAtWill,
+        choices.channel[1]!,
+      ]),
+    ).toEqual([
+      "class-at-will-0",
+      "class-at-will-1",
+      // A hybrid class's slot is the class's own, though its title names it.
+      "hybrid-at-will",
+      "level-encounter",
+      "feat-encounter",
+      "channel-0",
+      "channel-1",
+    ]);
+    expect(
+      ids("Feats", [choices.ritualFeat, choices.bonusFeat, choices.levelFeat]),
+    ).toEqual(["level-feat", "bonus-feat", "ritual-feat"]);
+    // The level tabs and the Overview read the same order.
+    expect(
+      levelChoiceSections([choices.featEncounter, choices.levelEncounter], [], {
+        evaluation,
+        byId,
+      }).map(({ choices: list }) => list.map(({ id }) => id)),
+    ).toEqual([["level-encounter", "feat-encounter"]]);
+  });
+
+  it("orders the Overview's level rows the same way", () => {
+    const overviewEvaluation = {
+      ...evaluation,
+      choices: [choices.featEncounter, choices.levelEncounter],
+    } as EvaluatedCharacter;
+    const build = {
+      effectiveLevel: 7,
+      baseAbilities: {},
+      levels: [],
+      grabbag: [],
+      alternates: [],
+    } as unknown as CharacterBuild;
+    const level = buildOverview(overviewEvaluation, build, byId).find(
+      (entry) => entry.level === 7,
+    )!;
+    expect(
+      level.groups.flatMap((group) => group.rows.map((row) => row.key)),
+    ).toEqual(["level-encounter", "feat-encounter"]);
   });
 });

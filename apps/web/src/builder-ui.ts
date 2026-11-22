@@ -2222,14 +2222,60 @@ function legacyChoiceTypeRank(choice: EvaluatedChoice): number {
   return 50;
 }
 
+/** What `groupChoicesByLegacyWorkflow` reads to tell the character's own
+ *  slots from the ones a feature, feat, item or trait grants. */
+export interface ChoiceOrderContext {
+  /** Undefined while nothing is evaluated (then there are no choices). */
+  readonly evaluation: EvaluatedCharacter | undefined;
+  readonly byId: ReadonlyMap<string, ContentEntity>;
+}
+
+/**
+ * A level's choices by legacy section, each section's in the Build tab's
+ * order (owner rule 2026-11-22): first the character's own slots, the ones
+ * from the level, class and race progression (level 1's at-will, encounter
+ * and daily powers; the level's feat, a hybrid's at-will power from each
+ * of its classes), by type in their usual order; then the choices a class
+ * feature, feat, racial trait, item or paragon path grants (the ones whose
+ * titles name their source, `isSourcedChoice`), by type too, one type's by
+ * the order their granting elements appear. So "Daily Power (Master of
+ * Story and Song)" follows the skald's own daily power instead of sitting
+ * among the at-wills. Shared skill training and backgrounds read as own
+ * slots.
+ */
 export function groupChoicesByLegacyWorkflow(
   choices: readonly EvaluatedChoice[],
+  { evaluation, byId }: ChoiceOrderContext,
 ): readonly LegacyChoiceSectionGroup[] {
   const grouped = new Map<LegacyChoiceSection, EvaluatedChoice[]>();
   for (const choice of choices) {
     const section = legacyChoiceSection(choice);
     grouped.set(section, [...(grouped.get(section) ?? []), choice]);
   }
+  const occurrences = evaluation?.occurrences ?? [];
+  const occurrenceIndex = new Map(
+    occurrences.map(({ id }, index) => [id, index] as const),
+  );
+  /** -1 for an own slot, else its provider's position. */
+  const providerRank = (choice: EvaluatedChoice): number => {
+    const type = choice.type.trim().toLocaleLowerCase();
+    if (
+      evaluation === undefined ||
+      type === "skill training" ||
+      type === "background" ||
+      !isSourcedChoice(choice, evaluation, byId)
+    )
+      return -1;
+    const position = occurrenceIndex.get(choice.providerOccurrenceId);
+    if (position === undefined) return occurrences.length;
+    // A hybrid class's slots are the class's own, though their titles name
+    // which of the two classes makes each.
+    const providerType = byId
+      .get(occurrences[position]!.definitionId.trim().toLocaleLowerCase())
+      ?.type.trim()
+      .toLocaleLowerCase();
+    return providerType === "hybrid class" ? -1 : position;
+  };
   return legacySectionOrder.flatMap((section) => {
     const sectionChoices = grouped.get(section);
     return sectionChoices === undefined
@@ -2238,11 +2284,17 @@ export function groupChoicesByLegacyWorkflow(
           {
             section,
             choices: sectionChoices
-              .map((choice, index) => ({ choice, index }))
+              .map((choice, index) => ({
+                choice,
+                index,
+                provider: providerRank(choice),
+                type: legacyChoiceTypeRank(choice),
+              }))
               .sort(
                 (left, right) =>
-                  legacyChoiceTypeRank(left.choice) -
-                    legacyChoiceTypeRank(right.choice) ||
+                  Number(left.provider >= 0) - Number(right.provider >= 0) ||
+                  left.type - right.type ||
+                  left.provider - right.provider ||
                   left.index - right.index,
               )
               .map(({ choice }) => choice),
@@ -2448,8 +2500,9 @@ export function openedFlowStepId(
 export function levelChoiceSections(
   presentationChoices: readonly EvaluatedChoice[],
   requiredClassDeityChoices: readonly EvaluatedChoice[],
+  order: ChoiceOrderContext,
 ): readonly LegacyChoiceSectionGroup[] {
-  const sections = groupChoicesByLegacyWorkflow(presentationChoices);
+  const sections = groupChoicesByLegacyWorkflow(presentationChoices, order);
   if (requiredClassDeityChoices.length === 0) return sections;
   if (!sections.some(({ section }) => section === "Class"))
     return [
@@ -3197,6 +3250,23 @@ function siblingChoices(
  * Power 2 (Channel Divinity)", "Daily Power 1 (Mage)"). `generic` replaces the generic title in the result (the
  * Overview's card type) without changing how siblings are counted.
  */
+/**
+ * Whether `choice` is granted by a specific class feature, feat, racial
+ * trait, item or paragon path rather than being one of the character's own
+ * level, class or race slots: exactly the choices whose titles name their
+ * source (`sourcedChoiceTitle`).
+ */
+export function isSourcedChoice(
+  choice: EvaluatedChoice,
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+): boolean {
+  return (
+    baseChoiceTitle(choice, evaluation, byId, choiceTitle).named ||
+    choiceSource(choice, evaluation, byId) !== undefined
+  );
+}
+
 export function sourcedChoiceTitle(
   choice: EvaluatedChoice,
   evaluation: EvaluatedCharacter,

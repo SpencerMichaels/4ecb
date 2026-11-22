@@ -65,6 +65,7 @@ describe("Build tab empty state", () => {
     expect(primary).toEqual([]);
     const sections = groupChoicesByLegacyWorkflow(
       presentLevelChoices(primary).presentationChoices,
+      { evaluation: undefined, byId: new Map() },
     );
     expect(showsLevelChoiceEmptyState(25, sections)).toBe(true);
     // Level 1 always has its Ability Scores tab.

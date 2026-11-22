@@ -1064,8 +1064,9 @@ export function CharacterEditorPage({
     () =>
       groupChoicesByLegacyWorkflow(
         (planningEvaluation?.choices ?? []).filter(isCharacterDetailChoice),
+        { evaluation: planningEvaluation, byId },
       ).flatMap(({ choices }) => choices),
-    [planningEvaluation],
+    [byId, planningEvaluation],
   );
   const unresolvedCharacterDetailChoices = useMemo(
     () =>
@@ -1199,6 +1200,7 @@ export function CharacterEditorPage({
   const legacyChoiceSections = levelChoiceSections(
     presentationChoices,
     requiredClassDeityChoices,
+    { evaluation: planningEvaluation, byId },
   );
   const abilitySectionIndex = legacyChoiceSections.findIndex(({ section }) =>
     [
@@ -1840,9 +1842,10 @@ export function CharacterEditorPage({
       const primary = choices.filter(
         (choice) => !isOptionalRetrainingChoice(choice),
       );
-      const ordered = groupChoicesByLegacyWorkflow(primary).flatMap(
-        ({ choices: sectionChoices }) => sectionChoices,
-      );
+      const ordered = groupChoicesByLegacyWorkflow(primary, {
+        evaluation: planningEvaluation,
+        byId,
+      }).flatMap(({ choices: sectionChoices }) => sectionChoices);
       const presentation = presentLevelChoices(primary);
       const rememberedSection =
         requestedSection ?? selectedSectionByLevel[level];

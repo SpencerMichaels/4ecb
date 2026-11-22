@@ -94,6 +94,15 @@ import {
   unresolveEvaluatedChoiceCommand,
 } from "./builder-ui";
 
+/** No evaluation: every choice orders as an own slot. */
+const NO_ORDER_CONTEXT = { evaluation: undefined, byId: new Map() } as const;
+
+function byLowerId(
+  entities: readonly ContentEntity[],
+): ReadonlyMap<string, ContentEntity> {
+  return new Map(entities.map((item) => [item.id.toLocaleLowerCase(), item]));
+}
+
 function candidate(
   definitionId: string,
   eligible = true,
@@ -2183,10 +2192,9 @@ describe("builder planning UI", () => {
     ] as unknown as EvaluatedCharacter["choices"];
 
     expect(
-      groupChoicesByLegacyWorkflow(choices).map(({ section, choices }) => [
-        section,
-        choices.map(({ id }) => id),
-      ]),
+      groupChoicesByLegacyWorkflow(choices, NO_ORDER_CONTEXT).map(
+        ({ section, choices }) => [section, choices.map(({ id }) => id)],
+      ),
     ).toEqual([
       ["Class", ["class", "class-feature"]],
       ["Race", ["race", "racial-trait", "language"]],
@@ -2390,6 +2398,7 @@ describe("builder planning UI", () => {
     // on the tab the issue list routes it to.
     const sections = groupChoicesByLegacyWorkflow(
       presentation.presentationChoices,
+      { evaluation, byId: byLowerId(entities) },
     );
     for (const choice of primary) {
       const root = presentationUnitRoot(choice, presentation);
@@ -2522,7 +2531,10 @@ describe("builder planning UI", () => {
     const { presentationChoices } = presentLevelChoices(
       groupLevelChoices(choicesAtLevel(1, evaluation)).ordinary,
     );
-    const sections = groupChoicesByLegacyWorkflow(presentationChoices);
+    const sections = groupChoicesByLegacyWorkflow(presentationChoices, {
+      evaluation,
+      byId: byLowerId(entities),
+    });
     const abilityChoice = sections.find(
       ({ section }) => section === "Ability Scores",
     )?.choices[0];

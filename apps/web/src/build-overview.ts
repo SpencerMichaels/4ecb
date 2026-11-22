@@ -482,6 +482,7 @@ function levelRows(context: Context): readonly BuildOverviewRow[] {
   const sections = levelChoiceSections(
     presentation.presentationChoices,
     choices.filter(isRequiredClassDeityChoice),
+    { evaluation, byId },
   );
   for (const { section, choices: sectionChoices } of sections) {
     if (section === "Ability Scores" && level === 1)
