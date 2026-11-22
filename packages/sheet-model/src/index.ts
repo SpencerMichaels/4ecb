@@ -43,8 +43,9 @@ import {
 } from "@4ecb/rules-engine";
 
 import {
-  irrelevantFeatureClauseNames,
+  inactiveFeatureClauses,
   markInactiveFeatureClauses,
+  type InactiveFeatureClauses,
 } from "./power-feature-clauses";
 import {
   creatureRecord,
@@ -378,6 +379,9 @@ export interface SheetValue {
    * model's cards drop them.
    */
   readonly inactiveFeature?: string;
+  /** With `inactiveFeature`, when the choice that would grant it is still
+   *  open: that choice ("Bardic Virtue"). */
+  readonly inactiveOpenChoice?: string;
 }
 
 /** A features-section row; choices made under it show on the row. */
@@ -700,7 +704,7 @@ function withoutInactiveFeatureClauses(card: SheetCard): SheetCard {
 function augmentCardParts(
   lookup: (id: string) => ContentEntity | undefined,
   personalize: (text: string) => string,
-  irrelevantFeatureClauses: ReadonlySet<string> = new Set(),
+  inactiveClauses: InactiveFeatureClauses = new Map(),
   prerequisiteLines?: Readonly<Record<string, string>>,
 ): AugmentCardParts {
   return {
@@ -720,7 +724,7 @@ function augmentCardParts(
             label: name,
             value: personalize(value),
           })),
-        irrelevantFeatureClauses,
+        inactiveClauses,
       ),
     presentation: (parent) => entityPresentation(parent, prerequisiteLines),
   };
@@ -1384,7 +1388,7 @@ function evaluatedPowerCards(
   entity: ContentEntity | undefined,
   evaluation: EvaluatedCharacter,
   personalize: (text: string) => string,
-  irrelevantFeatureClauses: ReadonlySet<string>,
+  inactiveClauses: InactiveFeatureClauses,
   inventoryNames: ReadonlyMap<string, string>,
   proficientEquipmentOnly: boolean,
   records: {
@@ -1413,7 +1417,7 @@ function evaluatedPowerCards(
         label,
         value: personalize(value),
       })),
-    irrelevantFeatureClauses,
+    inactiveClauses,
   );
   const variants: readonly SheetPowerVariant[] = power.variants
     .filter((variant) => !proficientEquipmentOnly || variant.proficient)
@@ -1646,9 +1650,9 @@ export function authoredSheetPowerCard(
   personalize: (text: string) => string = (text) => text,
   lookup?: (id: string) => ContentEntity | undefined,
   prerequisiteLines?: Readonly<Record<string, string>>,
-  /** The character's irrelevant feature clauses, whose lines are marked
+  /** The lines keyed to features the character lacks, marked
    *  inactive (`markInactiveFeatureClauses`). */
-  irrelevantFeatureClauses: ReadonlySet<string> = new Set(),
+  inactiveClauses: InactiveFeatureClauses = new Map(),
 ): SheetCard {
   const field = (name: string) =>
     entity.specifics
@@ -1674,7 +1678,7 @@ export function authoredSheetPowerCard(
             !CARD_HEADER_POWER_FIELDS.has(label.toLocaleLowerCase()),
         )
         .map(({ label, value }) => ({ label, value: personalize(value) })),
-      irrelevantFeatureClauses,
+      inactiveClauses,
     ),
     ...entityPresentation(entity, prerequisiteLines),
     ...powerRecordParts(entity, lookup, [], personalize),
@@ -1728,10 +1732,7 @@ export function createSheetPowerCardFinder(
     content,
     options.resolveAbilityChoices === true,
   );
-  const irrelevantFeatureClauses = irrelevantFeatureClauseNames(
-    evaluation,
-    content,
-  );
+  const inactiveClauses = inactiveFeatureClauses(evaluation, content);
   const contentById = entityMap(content);
   const lookup = (id: string) => contentById.get(id.trim().toLocaleLowerCase());
   const records = {
@@ -1748,7 +1749,7 @@ export function createSheetPowerCardFinder(
   const augmentParts = augmentCardParts(
     records.lookup,
     personalize,
-    irrelevantFeatureClauses,
+    inactiveClauses,
     evaluation.prerequisiteLines,
   );
   const singleCard = (
@@ -1762,7 +1763,7 @@ export function createSheetPowerCardFinder(
             personalize,
             records.lookup,
             evaluation.prerequisiteLines,
-            irrelevantFeatureClauses,
+            inactiveClauses,
           ),
           entity,
         )
@@ -1771,7 +1772,7 @@ export function createSheetPowerCardFinder(
           entity,
           evaluation,
           personalize,
-          irrelevantFeatureClauses,
+          inactiveClauses,
           new Map(),
           options.proficientEquipmentOnly !== false,
           records,
@@ -2798,10 +2799,7 @@ export function buildEvaluatedSheetModel(
         left.name.localeCompare(right.name),
     );
 
-  const irrelevantFeatureClauses = irrelevantFeatureClauseNames(
-    evaluation,
-    content,
-  );
+  const inactiveClauses = inactiveFeatureClauses(evaluation, content);
   const lookupRecord = (id: string) =>
     entities.get(id.trim().toLocaleLowerCase());
   const powerRecords = {
@@ -2823,7 +2821,7 @@ export function buildEvaluatedSheetModel(
             entities.get(power.definitionId.toLocaleLowerCase()),
             evaluation,
             personalizePowerText,
-            irrelevantFeatureClauses,
+            inactiveClauses,
             inventoryNames,
             options.proficientEquipmentOnly !== false,
             powerRecords,
@@ -2832,7 +2830,7 @@ export function buildEvaluatedSheetModel(
         augmentCardParts(
           powerRecords.lookup,
           personalizePowerText,
-          irrelevantFeatureClauses,
+          inactiveClauses,
           evaluation.prerequisiteLines,
         ),
       ).map(withoutInactiveFeatureClauses),

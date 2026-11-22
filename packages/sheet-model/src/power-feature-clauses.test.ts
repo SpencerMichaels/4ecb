@@ -3,7 +3,7 @@ import type { ContentEntity } from "@4ecb/content-domain";
 import type { EvaluatedCharacter } from "@4ecb/rules-engine";
 import {
   featureClauseKey,
-  irrelevantFeatureClauseNames,
+  inactiveFeatureClauses,
 } from "./power-feature-clauses";
 import { buildEvaluatedSheetModel, createSheetPowerCardFinder } from "./index";
 
@@ -105,21 +105,15 @@ const evaluation: EvaluatedCharacter = {
 
 describe("feature-gated power clauses", () => {
   it("derives unselected siblings from the choice category, even with candidate lists trimmed", () => {
-    expect([...irrelevantFeatureClauseNames(evaluation, content)]).toEqual([
+    expect([...inactiveFeatureClauses(evaluation, content).keys()]).toEqual([
       "option b",
     ]);
     expect(featureClauseKey("  OPTION   B ")).toBe("option b");
   });
   it("retains uncertain, illegal, missing, conflicting and custom selections", () => {
     const base = evaluation.choices[0]!;
-    const unselected = { ...base };
-    delete unselected.selectedOccurrenceId;
     for (const candidate of [
       { ...evaluation, converged: false },
-      {
-        ...evaluation,
-        choices: [unselected],
-      },
       { ...evaluation, choices: [{ ...base, candidates: [] }] },
       {
         ...evaluation,
@@ -155,7 +149,36 @@ describe("feature-gated power clauses", () => {
         })),
       },
     ])
-      expect(irrelevantFeatureClauseNames(candidate, content).size).toBe(0);
+      expect(inactiveFeatureClauses(candidate, content).size).toBe(0);
+  });
+  it("marks every option of a choice still open, unless something is unproven", () => {
+    const open = { ...evaluation.choices[0]! };
+    delete open.selectedOccurrenceId;
+    const unchosen: EvaluatedCharacter = {
+      ...evaluation,
+      occurrences: evaluation.occurrences.filter(
+        (entry) => entry.id !== "chosen",
+      ),
+      activeDefinitionIds: [parent.id],
+      choices: [open],
+    };
+    expect([...inactiveFeatureClauses(unchosen, content)]).toEqual([
+      ["option a", { feature: "Option A", openChoice: "Synthetic Choice" }],
+      ["option b", { feature: "Option B", openChoice: "Synthetic Choice" }],
+    ]);
+    for (const candidate of [
+      { ...unchosen, converged: false },
+      // An option the character has some other way: not really open.
+      { ...unchosen, activeDefinitionIds: [parent.id, other.id] },
+      {
+        ...unchosen,
+        occurrences: unchosen.occurrences.map((entry) => ({
+          ...entry,
+          legality: "houserule" as const,
+        })),
+      },
+    ])
+      expect(inactiveFeatureClauses(candidate, content).size).toBe(0);
   });
   it("retains multi-choice/composite families and ambiguous duplicate feature names", () => {
     for (const attributes of [
@@ -169,14 +192,14 @@ describe("feature-gated power clauses", () => {
       ),
     ])
       expect(
-        irrelevantFeatureClauseNames(evaluation, [
+        inactiveFeatureClauses(evaluation, [
           { ...parent, rules: [{ ...parent.rules[0]!, attributes }] },
           chosen,
           other,
         ]).size,
       ).toBe(0);
     expect(
-      irrelevantFeatureClauseNames(evaluation, [
+      inactiveFeatureClauses(evaluation, [
         ...content,
         feature("DUPLICATE", "Option B"),
       ]).size,
@@ -184,14 +207,14 @@ describe("feature-gated power clauses", () => {
   });
   it("never hides standard rules labels or unrelated feature names", () => {
     expect(
-      irrelevantFeatureClauseNames(evaluation, [
+      inactiveFeatureClauses(evaluation, [
         parent,
         chosen,
         { ...other, name: "Special" },
       ]).size,
     ).toBe(0);
     expect([
-      ...irrelevantFeatureClauseNames(evaluation, content),
+      ...inactiveFeatureClauses(evaluation, content).keys(),
     ]).not.toContain("unrelated feature");
   });
   it("filters only the derived personalized sheet and leaves authored content intact", () => {
@@ -305,16 +328,35 @@ describe("feature-gated power clauses", () => {
         undefined,
       ).fields,
     ).toEqual(expected);
-    // An open choice proves nothing: every line stays active.
+    // A choice still open: every option's line is inactive, naming it.
     const open = { ...evaluation.choices[0]! };
     delete open.selectedOccurrenceId;
     expect(
-      createSheetPowerCardFinder({ ...evaluation, choices: [open] }, [
-        ...content,
-        power,
-      ])(power, undefined).fields.some(
-        (field) => field.inactiveFeature !== undefined,
-      ),
-    ).toBe(false);
+      createSheetPowerCardFinder(
+        {
+          ...evaluation,
+          occurrences: evaluation.occurrences.filter(
+            (entry) => entry.id !== "chosen",
+          ),
+          activeDefinitionIds: [parent.id],
+          choices: [open],
+        },
+        [...content, power],
+      )(power, undefined).fields,
+    ).toEqual([
+      { label: "Effect", value: "Base." },
+      {
+        label: "Option A",
+        value: "Mine.",
+        inactiveFeature: "Option A",
+        inactiveOpenChoice: "Synthetic Choice",
+      },
+      {
+        label: "Option B",
+        value: "Other.",
+        inactiveFeature: "Option B",
+        inactiveOpenChoice: "Synthetic Choice",
+      },
+    ]);
   });
 });

@@ -36,32 +36,55 @@ const classFeatureIndex = contentCache("feature-clauses", (content) => {
   };
 });
 
-/** Hide only proven unselected siblings of a resolved single-choice feature.
- * Do not use presentation-scoped candidate lists as the complete option family. */
-export function irrelevantFeatureClauseNames(
+/** A rider line's feature the character doesn't have. */
+export interface InactiveFeatureClause {
+  /** The feature the line needs ("Virtue of Valor"). */
+  readonly feature: string;
+  /** The governing choice when it is still open ("Bardic Virtue"): every
+   *  option's line is inactive until the player picks one. */
+  readonly openChoice?: string;
+}
+
+/** Rider-line keys (`featureClauseKey` of the field label) to the feature
+ *  each needs. */
+export type InactiveFeatureClauses = ReadonlyMap<string, InactiveFeatureClause>;
+
+const STANDARD_POWER_LABEL =
+  /^(?:attack|hit|miss|effect|special|trigger|targets?|requirements?|prerequisites?|keywords|(?:primary|secondary|tertiary|quaternary) (?:attack|hit|targets?)|sustain (?:minor|move|standard)|augment \d+)$/;
+
+/**
+ * The power-card rider lines keyed to a class feature the character
+ * doesn't have, from its single class-feature choices (a bard's Virtue):
+ * a resolved choice's unselected siblings, and every option of a choice
+ * still open. Only proven cases: an unconverged evaluation, a house-rule
+ * provider or pick, an illegal or unentitled pick, a family option owned
+ * some other way, composite selectors and duplicate feature names mark
+ * nothing. Do not use presentation-scoped candidate lists as the complete
+ * option family.
+ */
+export function inactiveFeatureClauses(
   evaluation: EvaluatedCharacter,
   content: readonly ContentEntity[],
-): ReadonlySet<string> {
-  const hidden = new Set<string>();
-  if (!evaluation.converged) return hidden;
+): InactiveFeatureClauses {
+  const inactive = new Map<string, InactiveFeatureClause>();
+  if (!evaluation.converged) return inactive;
   const { definitions, nameCounts, byCategory } = classFeatureIndex(content);
   const occurrences = new Map(
     evaluation.occurrences.map((occurrence) => [occurrence.id, occurrence]),
   );
   const active = new Set(evaluation.activeDefinitionIds.map(featureClauseKey));
   for (const choice of evaluation.choices) {
-    if (
-      featureClauseKey(choice.type) !== "class feature" ||
-      !choice.selectedOccurrenceId
-    )
-      continue;
+    if (featureClauseKey(choice.type) !== "class feature") continue;
     const provider = occurrences.get(choice.providerOccurrenceId);
-    const selected = occurrences.get(choice.selectedOccurrenceId);
+    const selected =
+      choice.selectedOccurrenceId === undefined
+        ? undefined
+        : occurrences.get(choice.selectedOccurrenceId);
     if (
       !provider ||
-      !selected ||
       provider.legality === "houserule" ||
-      selected.legality === "houserule"
+      (choice.selectedOccurrenceId !== undefined &&
+        (!selected || selected.legality === "houserule"))
     )
       continue;
     const parent = definitions.get(featureClauseKey(provider.definitionId));
@@ -98,52 +121,68 @@ export function irrelevantFeatureClauseNames(
     const owned = family.filter((feature) =>
       active.has(featureClauseKey(feature.id)),
     );
-    if (
-      owned.length !== 1 ||
-      featureClauseKey(owned[0]!.id) !== featureClauseKey(selected.definitionId)
-    )
-      continue;
-    const decision = choice.candidates.find(
-      (candidate) =>
-        featureClauseKey(candidate.definitionId) ===
-        featureClauseKey(selected.definitionId),
-    );
-    if (!decision?.rulesLegal || !decision.sourceEntitled) continue;
-    for (const feature of family) {
-      const name = featureClauseKey(feature.name);
+    if (selected === undefined) {
+      // An open choice: no option is the character's yet.
+      if (owned.length !== 0) continue;
+    } else {
       if (
-        /^(?:attack|hit|miss|effect|special|trigger|targets?|requirements?|prerequisites?|keywords|(?:primary|secondary|tertiary|quaternary) (?:attack|hit|targets?)|sustain (?:minor|move|standard)|augment \d+)$/.test(
-          name,
-        )
+        owned.length !== 1 ||
+        featureClauseKey(owned[0]!.id) !==
+          featureClauseKey(selected.definitionId)
       )
         continue;
+      const decision = choice.candidates.find(
+        (candidate) =>
+          featureClauseKey(candidate.definitionId) ===
+          featureClauseKey(selected.definitionId),
+      );
+      if (!decision?.rulesLegal || !decision.sourceEntitled) continue;
+    }
+    for (const feature of family) {
+      const name = featureClauseKey(feature.name);
+      if (STANDARD_POWER_LABEL.test(name)) continue;
       if (
         !active.has(featureClauseKey(feature.id)) &&
         nameCounts.get(name) === 1
       )
-        hidden.add(name);
+        inactive.set(name, {
+          feature: feature.name.trim(),
+          ...(selected === undefined ? { openChoice: parent.name.trim() } : {}),
+        });
     }
   }
-  return hidden;
+  return inactive;
 }
 
 /**
- * Marks a card's rider lines keyed to a class feature the character proved
- * not to have (`irrelevantFeatureClauseNames`, e.g. a bard with Virtue of
- * Valor's "Virtue of Cunning:" line): `inactiveFeature` names the feature
- * the line needs. The printed sheet drops marked lines
- * (`withoutInactiveFeatureClauses`); builder panes show them struck through.
+ * Marks a card's rider lines keyed to a class feature the character
+ * doesn't have (`inactiveFeatureClauses`, e.g. a bard with Virtue of
+ * Valor's "Virtue of Cunning:" line, or every Virtue's line before the
+ * bard picks one): `inactiveFeature` names the feature the line needs,
+ * `inactiveOpenChoice` the open choice that would grant it. The printed
+ * sheet drops marked lines (`withoutInactiveFeatureClauses`); builder
+ * panes show them struck through.
  */
 export function markInactiveFeatureClauses<
   Field extends { readonly label: string },
 >(
   fields: readonly Field[],
-  irrelevant: ReadonlySet<string>,
-): (Field & { readonly inactiveFeature?: string })[] {
-  if (irrelevant.size === 0) return [...fields];
-  return fields.map((field) =>
-    irrelevant.has(featureClauseKey(field.label))
-      ? { ...field, inactiveFeature: field.label.trim() }
-      : field,
-  );
+  inactive: InactiveFeatureClauses,
+): (Field & {
+  readonly inactiveFeature?: string;
+  readonly inactiveOpenChoice?: string;
+})[] {
+  if (inactive.size === 0) return [...fields];
+  return fields.map((field) => {
+    const clause = inactive.get(featureClauseKey(field.label));
+    return clause === undefined
+      ? field
+      : {
+          ...field,
+          inactiveFeature: clause.feature,
+          ...(clause.openChoice === undefined
+            ? {}
+            : { inactiveOpenChoice: clause.openChoice }),
+        };
+  });
 }

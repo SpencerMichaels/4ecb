@@ -47,6 +47,29 @@ describe("panel power card", () => {
     expect(markup).toContain(
       '<span class="visually-hidden"> (inactive: needs Virtue of Cunning)</span>',
     );
+    const open = renderToStaticMarkup(
+      createElement(PowerCard, {
+        card: {
+          ...card,
+          fields: [
+            {
+              label: "Virtue of Valor",
+              value: "Gain temporary hit points.",
+              inactiveFeature: "Virtue of Valor",
+              inactiveOpenChoice: "Bardic Virtue",
+            },
+          ],
+        },
+        characterLevel: 1,
+        layout: "panel",
+      }),
+    );
+    expect(open).toContain(
+      'title="Needs Virtue of Valor (no Bardic Virtue chosen yet)"',
+    );
+    expect(open).toContain(
+      "(inactive: needs Virtue of Valor (no Bardic Virtue chosen yet))",
+    );
     expect(appStyles).toMatch(
       /\.print-card-rule-line\.is-inactive-feature \{[^}]*color: color-mix\(in srgb, var\(--card-ink\) 65%, var\(--card-paper\)\);[^}]*text-decoration: line-through;/,
     );

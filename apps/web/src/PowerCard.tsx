@@ -44,6 +44,14 @@ export function cardField(
   )?.value;
 }
 
+/** What an inactive rider line needs: its feature, and the open choice
+ *  that would grant it ("Virtue of Valor (no Bardic Virtue chosen yet)"). */
+function inactiveFeatureNote(field: SheetValue): string {
+  return field.inactiveOpenChoice === undefined
+    ? (field.inactiveFeature ?? "")
+    : `${field.inactiveFeature ?? ""} (no ${field.inactiveOpenChoice} chosen yet)`;
+}
+
 function PrintRuleLines({
   fields,
   characterLevel,
@@ -70,7 +78,7 @@ function PrintRuleLines({
       key={`${field.label}-${index}`}
       {...(field.inactiveFeature === undefined
         ? {}
-        : { title: `Needs ${field.inactiveFeature}` })}
+        : { title: `Needs ${inactiveFeatureNote(field)}` })}
     >
       <strong>{field.label.trim()}:</strong>{" "}
       <CardText
@@ -81,7 +89,7 @@ function PrintRuleLines({
       {field.inactiveFeature === undefined ? null : (
         <span className="visually-hidden">
           {" "}
-          (inactive: needs {field.inactiveFeature})
+          (inactive: needs {inactiveFeatureNote(field)})
         </span>
       )}
     </div>
