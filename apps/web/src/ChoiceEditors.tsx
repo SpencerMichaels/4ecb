@@ -54,6 +54,8 @@ import { CandidateDetail } from "./CandidateDetail";
 import { CandidateSelectionTable } from "./CandidateSelectionTable";
 import { Icon } from "./Icon";
 import { KeyAbilitiesSummary, KeyAbilityName } from "./KeyAbilityMarker";
+import { onlyOptionCandidate } from "./only-option";
+import { OnlyOptionChoice } from "./OnlyOptionChoice";
 import { UnavailableLabel } from "./UnavailableLabel";
 import {
   classSkillStatus,
@@ -851,11 +853,19 @@ export function ChoiceEditor({
   )
     ? optimisticSelectedId
     : "";
-  const detailCandidate = choice.candidates.find(
-    (candidate) =>
-      candidate.definitionId === perusedId &&
-      isCandidateVisible(candidate, showAll, selected?.definitionId),
-  );
+  // A choice's only option is one line, its card the detail (D129).
+  const only = onlyOptionCandidate(choice, selected?.definitionId);
+  const onlyEntity =
+    only === undefined
+      ? undefined
+      : byId.get(only.definitionId.toLocaleLowerCase());
+  const detailCandidate =
+    only ??
+    choice.candidates.find(
+      (candidate) =>
+        candidate.definitionId === perusedId &&
+        isCandidateVisible(candidate, showAll, selected?.definitionId),
+    );
   const editorDisabled =
     disabled || !materializableProvider || choice.type === "Replacement";
 
@@ -982,7 +992,17 @@ export function ChoiceEditor({
       })}
     >
       <div className="choice-editor-fields">
-        {selectionTableKind !== undefined ? (
+        {only !== undefined && onlyEntity !== undefined ? (
+          <OnlyOptionChoice
+            choice={choice}
+            candidate={only}
+            entity={onlyEntity}
+            taken={optimisticSelectedId !== ""}
+            disabled={editorDisabled}
+            onTake={() => selectDefinition(only.definitionId)}
+            onClear={clearSelection}
+          />
+        ) : selectionTableKind !== undefined ? (
           <CandidateSelectionTable
             viewStateKey={choice.id}
             evaluation={evaluation}
