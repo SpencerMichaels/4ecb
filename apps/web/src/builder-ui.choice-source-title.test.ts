@@ -476,3 +476,74 @@ describe("own slots before sourced ones", () => {
     ).toEqual(["level-encounter", "feat-encounter"]);
   });
 });
+
+// Owner decision (2026-11-22): a hybrid's classes group by class, each
+// class's own slot followed by what its features grant.
+describe("a hybrid's choices by class", () => {
+  const hybridWarlock = entity(
+    "HYBRID_WARLOCK",
+    "Hybrid Warlock",
+    "Hybrid Class",
+  );
+  const aegis = entity(
+    "FEATURE_AEGIS",
+    "Swordmage Aegis (Hybrid)",
+    "Class Feature",
+  );
+  const pact = entity(
+    "FEATURE_PACT",
+    "Eldritch Pact (Hybrid)",
+    "Class Feature",
+  );
+  const hybridById = new Map([
+    ...byId,
+    ...[hybridWarlock, aegis, pact].map(
+      (record) => [record.id.toLocaleLowerCase(), record] as const,
+    ),
+  ]);
+  const hybridEvaluation = {
+    ...evaluation,
+    occurrences: [
+      ...evaluation.occurrences,
+      { id: "hybrid-warlock", definitionId: hybridWarlock.id },
+      {
+        id: "aegis",
+        definitionId: aegis.id,
+        kind: "grant",
+        parentId: "hybrid",
+      },
+      {
+        id: "pact",
+        definitionId: pact.id,
+        kind: "grant",
+        parentId: "hybrid-warlock",
+      },
+    ],
+  } as unknown as EvaluatedCharacter;
+  const feature = (id: string, provider: string) =>
+    ({
+      ...slot(id, "level", "Class Feature"),
+      providerOccurrenceId: provider,
+    }) as EvaluatedChoice;
+
+  it("follows each class's own slot with what its features grant", () => {
+    const list = [
+      feature("ritual-feature", "ritual"),
+      feature("pact-choice", "pact"),
+      feature("warlock-defense", "hybrid-warlock"),
+      feature("aegis-choice", "aegis"),
+    ];
+    expect(
+      groupChoicesByLegacyWorkflow(list, {
+        evaluation: hybridEvaluation,
+        byId: hybridById,
+      })[0]?.choices.map(({ id }) => id),
+    ).toEqual([
+      "aegis-choice",
+      "warlock-defense",
+      "pact-choice",
+      // Not a hybrid class's: after both classes.
+      "ritual-feature",
+    ]);
+  });
+});

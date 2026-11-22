@@ -2234,14 +2234,16 @@ export interface ChoiceOrderContext {
  * A level's choices by legacy section, each section's in the Build tab's
  * order (owner rule 2026-11-22): first the character's own slots, the ones
  * from the level, class and race progression (level 1's at-will, encounter
- * and daily powers; the level's feat, a hybrid's at-will power from each
- * of its classes), by type in their usual order; then the choices a class
- * feature, feat, racial trait, item or paragon path grants (the ones whose
- * titles name their source, `isSourcedChoice`), by type too, one type's by
- * the order their granting elements appear. So "Daily Power (Master of
- * Story and Song)" follows the skald's own daily power instead of sitting
- * among the at-wills. Shared skill training and backgrounds read as own
- * slots.
+ * and daily powers; the level's feat), by type in their usual order; then
+ * the choices a class feature, feat, racial trait, item or paragon path
+ * grants (the ones whose titles name their source, `isSourcedChoice`), by
+ * type too, one type's by the order their granting elements appear. So
+ * "Daily Power (Master of Story and Song)" follows the skald's own daily
+ * power instead of sitting among the at-wills. A hybrid's two classes are
+ * its own, grouped by class (owner decision 2026-11-22): within a type,
+ * each hybrid class's own slot, then what its features grant, then the
+ * next class's ("Hybrid Bard", "Hybrid Warlock", "Eldritch Pact (Hybrid)").
+ * Shared skill training and backgrounds read as own slots.
  */
 export function groupChoicesByLegacyWorkflow(
   choices: readonly EvaluatedChoice[],
@@ -2256,25 +2258,59 @@ export function groupChoicesByLegacyWorkflow(
   const occurrenceIndex = new Map(
     occurrences.map(({ id }, index) => [id, index] as const),
   );
-  /** -1 for an own slot, else its provider's position. */
-  const providerRank = (choice: EvaluatedChoice): number => {
-    const type = choice.type.trim().toLocaleLowerCase();
-    if (
-      evaluation === undefined ||
-      type === "skill training" ||
-      type === "background" ||
-      !isSourcedChoice(choice, evaluation, byId)
-    )
-      return -1;
-    const position = occurrenceIndex.get(choice.providerOccurrenceId);
-    if (position === undefined) return occurrences.length;
-    // A hybrid class's slots are the class's own, though their titles name
-    // which of the two classes makes each.
-    const providerType = byId
-      .get(occurrences[position]!.definitionId.trim().toLocaleLowerCase())
+  const typeOf = (occurrence: { readonly definitionId: string }) =>
+    byId
+      .get(occurrence.definitionId.trim().toLocaleLowerCase())
       ?.type.trim()
       .toLocaleLowerCase();
-    return providerType === "hybrid class" ? -1 : position;
+  const byOccurrenceId = new Map(
+    occurrences.map((occurrence) => [occurrence.id, occurrence] as const),
+  );
+  /** The hybrid class whose slot `choice` is (`granted` false) or whose
+   *  feature makes it (true), by that class's position. */
+  const hybridClass = (
+    choice: EvaluatedChoice,
+  ): { readonly position: number; readonly granted: boolean } | undefined => {
+    const seen = new Set<string>();
+    let current = byOccurrenceId.get(choice.providerOccurrenceId);
+    while (current !== undefined && !seen.has(current.id)) {
+      if (typeOf(current) === "hybrid class")
+        return {
+          position: occurrenceIndex.get(current.id)!,
+          granted: seen.size > 0,
+        };
+      seen.add(current.id);
+      current =
+        current.parentId === undefined
+          ? undefined
+          : byOccurrenceId.get(current.parentId);
+    }
+    return undefined;
+  };
+  const orderKey = (choice: EvaluatedChoice, index: number) => {
+    const type = legacyChoiceTypeRank(choice);
+    const kind = choice.type.trim().toLocaleLowerCase();
+    // A hybrid's two classes are the character's own: each class's slot,
+    // then what that class's features grant, then the other class's.
+    const hybrid = hybridClass(choice);
+    const own =
+      evaluation === undefined ||
+      kind === "skill training" ||
+      kind === "background" ||
+      hybrid !== undefined ||
+      !isSourcedChoice(choice, evaluation, byId);
+    return {
+      choice,
+      index,
+      type,
+      sourced: own ? 0 : 1,
+      hybrid: hybrid?.position ?? -1,
+      granted: hybrid?.granted === true ? 1 : 0,
+      provider: own
+        ? -1
+        : (occurrenceIndex.get(choice.providerOccurrenceId) ??
+          occurrences.length),
+    };
   };
   return legacySectionOrder.flatMap((section) => {
     const sectionChoices = grouped.get(section);
@@ -2284,16 +2320,13 @@ export function groupChoicesByLegacyWorkflow(
           {
             section,
             choices: sectionChoices
-              .map((choice, index) => ({
-                choice,
-                index,
-                provider: providerRank(choice),
-                type: legacyChoiceTypeRank(choice),
-              }))
+              .map(orderKey)
               .sort(
                 (left, right) =>
-                  Number(left.provider >= 0) - Number(right.provider >= 0) ||
+                  left.sourced - right.sourced ||
                   left.type - right.type ||
+                  left.hybrid - right.hybrid ||
+                  left.granted - right.granted ||
                   left.provider - right.provider ||
                   left.index - right.index,
               )
