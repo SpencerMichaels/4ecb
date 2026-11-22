@@ -123,6 +123,12 @@
   color: var(--selected);
 }
 
+/* Trained from elsewhere (a theme's Bluff, the class's Arcana): listed as
+   trained but never a slot's pick, so no pointer affordance either way. */
+.skill-toggle-list button.skill-granted {
+  cursor: default;
+}
+
 .ability-choice-count {
   color: var(--muted);
   font-size: 0.78rem;

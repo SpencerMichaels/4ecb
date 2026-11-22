@@ -54,6 +54,7 @@ import { CandidateSelectionTable } from "./CandidateSelectionTable";
 import { Icon } from "./Icon";
 import { KeyAbilitiesSummary, KeyAbilityName } from "./KeyAbilityMarker";
 import { UnavailableLabel } from "./UnavailableLabel";
+import { grantedSkillSource, grantedSkillStatus } from "./skill-training-ui";
 
 export function CompactChoiceButtons({
   label,
@@ -1873,37 +1874,64 @@ export function SkillTrainingEditor({
       ),
     ),
   ];
-  const candidateRows = candidateIds.flatMap((definitionId) => {
-    const decisions = choices.flatMap((choice) =>
-      choice.candidates
-        .filter((candidate) => candidate.definitionId === definitionId)
-        .map((candidate) => ({ candidate, choice })),
-    );
-    if (
-      !decisions.some(({ candidate, choice }) =>
+  // Every skill the slots could train, by name as legacy's Skills page
+  // sorts them; one already trained from elsewhere (a theme's Bluff, the
+  // class's Arcana) stays listed as a trained row naming its source.
+  const candidateRows = candidateIds
+    .flatMap((definitionId) => {
+      const decisions = choices.flatMap((choice) =>
+        choice.candidates
+          .filter((candidate) => candidate.definitionId === definitionId)
+          .map((candidate) => ({ candidate, choice })),
+      );
+      const granted = decisions.some(({ candidate, choice }) =>
         isCandidateVisible(
           candidate,
           showAll,
           selectedDefinitionId(choice, evaluation),
         ),
       )
-    )
-      return [];
-    const candidate =
-      decisions.find(({ candidate }) => candidate.eligible)?.candidate ??
-      decisions.find(({ candidate }) => !candidate.reasons.includes("category"))
-        ?.candidate;
-    return candidate === undefined
-      ? []
-      : [
-          {
-            candidate,
-            decisions,
-            definition: byId.get(definitionId.toLocaleLowerCase()),
+        ? undefined
+        : grantedSkillSource(
             definitionId,
-          },
-        ];
-  });
+            decisions.map(({ candidate }) => candidate),
+            choices,
+            evaluation,
+            (reference) => byId.get(reference.toLocaleLowerCase()),
+          );
+      if (
+        granted === undefined &&
+        !decisions.some(({ candidate, choice }) =>
+          isCandidateVisible(
+            candidate,
+            showAll,
+            selectedDefinitionId(choice, evaluation),
+          ),
+        )
+      )
+        return [];
+      const candidate =
+        decisions.find(({ candidate }) => candidate.eligible)?.candidate ??
+        decisions.find(
+          ({ candidate }) => !candidate.reasons.includes("category"),
+        )?.candidate;
+      return candidate === undefined
+        ? []
+        : [
+            {
+              candidate,
+              decisions,
+              definition: byId.get(definitionId.toLocaleLowerCase()),
+              definitionId,
+              granted,
+            },
+          ];
+    })
+    .sort((left, right) =>
+      (left.definition?.name ?? left.definitionId).localeCompare(
+        right.definition?.name ?? right.definitionId,
+      ),
+    );
   const [perusedId, setPerusedId] = useState(
     [...evaluatedSlots.values()].find(
       (definitionId): definitionId is string => definitionId !== undefined,
@@ -1992,7 +2020,7 @@ export function SkillTrainingEditor({
                     .filter(({ definitionId }) =>
                       scope.candidateIds.includes(definitionId),
                     )
-                    .map(({ decisions, definition, definitionId }) => {
+                    .map(({ decisions, definition, definitionId, granted }) => {
                       const scopeDecisions = decisions.filter(({ choice }) =>
                         scope.choices.includes(choice),
                       );
@@ -2027,15 +2055,20 @@ export function SkillTrainingEditor({
                         )?.candidate ?? scopeDecisions[0]?.candidate;
                       return (
                         <button
-                          aria-pressed={trainedChoice !== undefined}
+                          aria-pressed={
+                            trainedChoice !== undefined || granted !== undefined
+                          }
                           className={
-                            trainedChoice === undefined
-                              ? undefined
-                              : "skill-trained"
+                            granted !== undefined
+                              ? "skill-trained skill-granted"
+                              : trainedChoice === undefined
+                                ? undefined
+                                : "skill-trained"
                           }
                           disabled={
-                            trainedChoice === undefined &&
-                            targetChoice === undefined
+                            granted !== undefined ||
+                            (trainedChoice === undefined &&
+                              targetChoice === undefined)
                           }
                           key={definitionId}
                           type="button"
@@ -2127,17 +2160,19 @@ export function SkillTrainingEditor({
                         >
                           <span>{definition?.name ?? definitionId}</span>
                           <span className="skill-toggle-status">
-                            {trainedChoice !== undefined
-                              ? "Trained"
-                              : chosenElsewhere
-                                ? "Chosen in another group"
-                                : targetChoice === undefined &&
-                                    scopeChosen === scope.choices.length
-                                  ? "Clear a skill in this group to choose"
-                                  : reason?.eligible === false
-                                    ? unavailablePresentation(reason.reasons)
-                                        .label
-                                    : "Available"}
+                            {granted !== undefined
+                              ? grantedSkillStatus(granted)
+                              : trainedChoice !== undefined
+                                ? "Trained"
+                                : chosenElsewhere
+                                  ? "Chosen in another group"
+                                  : targetChoice === undefined &&
+                                      scopeChosen === scope.choices.length
+                                    ? "Clear a skill in this group to choose"
+                                    : reason?.eligible === false
+                                      ? unavailablePresentation(reason.reasons)
+                                          .label
+                                      : "Available"}
                           </span>
                         </button>
                       );
