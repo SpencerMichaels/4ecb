@@ -71,9 +71,15 @@
   font-family: var(--font-ui);
   font-synthesis: none;
   line-height: 1.5;
+  /* The UA's own widgets (select lists, scrollbars, autofill, pickers)
+     follow the same scheme as the tokens: each token block sets its
+     scheme with its colors, so no native part pairs a light UA background
+     with dark-theme text or the reverse. */
+  color-scheme: light;
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --background: #111727;
   --surface: #182239;
   --surface-subtle: #202d49;
@@ -105,6 +111,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
+    color-scheme: dark;
     --background: #111727;
     --surface: #182239;
     --surface-subtle: #202d49;
@@ -174,6 +181,15 @@ button {
   color: var(--text);
 }
 
+/* A select's open list is drawn by the browser, from the options' colors
+   or the select's; a transparent one falls back to the system's field
+   color. The options carry the tokens so the list always pairs them. */
+select option,
+select optgroup {
+  background-color: var(--surface-raised);
+  color: var(--text);
+}
+
 button:not(:disabled):not([aria-disabled="true"]):hover,
 .file-button:hover {
   border-color: var(--focus);
@@ -222,7 +238,7 @@ a {
 }
 
 .skip-link {
-  background: #fff;
+  background: var(--surface-raised);
   left: 1rem;
   padding: 0.5rem;
   position: fixed;

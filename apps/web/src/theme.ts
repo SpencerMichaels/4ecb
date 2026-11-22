@@ -10,9 +10,10 @@ export function applyThemePreference(
   root: HTMLElement,
   preference: ThemePreference,
 ): void {
+  // The stylesheet pairs `color-scheme` with each token block (01-base.css),
+  // so the attribute alone picks both the colors and the UA widgets' scheme.
   if (preference === "system") delete root.dataset.theme;
   else root.dataset.theme = preference;
-  root.style.colorScheme = preference === "system" ? "light dark" : preference;
 }
 
 /**

@@ -179,8 +179,11 @@ label.inline-field {
   flex: none;
 }
 
+/* The frame's own background, not transparent: some browsers draw a
+   select's open list in the select's background, and a transparent one
+   falls back to the system's field color under the themed text. */
 label.inline-field > :is(input, select) {
-  background: transparent;
+  background: inherit;
   border: 0;
   flex: 1 1 auto;
   min-height: 2.25rem;
@@ -209,7 +212,7 @@ label.inline-field > :is(input, select):focus-visible {
 }
 
 label.inline-field > select:disabled {
-  background: transparent;
+  background: inherit;
   opacity: 1;
 }
 
