@@ -736,6 +736,7 @@ export function App() {
                   ) : route.mode === "edit" ? (
                     <EditorRoute
                       characterId={route.characterId}
+                      manifests={manifests}
                       navigation={route.builder ?? { workspace: "build" }}
                       onNavigate={navigateBuilder}
                       mergeFunds={mergeFunds}

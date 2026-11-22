@@ -19,6 +19,14 @@ import {
 import type { CampaignDocument, ContentPackManifest } from "@4ecb/content-pack";
 import { appContentRuntime, type RulesRuntimeClient } from "./app-runtime";
 import {
+  boundContentMessage,
+  boundContentReport,
+  contentTargetLabel,
+  ensureBoundProfilePack,
+  type BoundProfileRestoreOutcome,
+} from "./bound-content";
+import { BoundContentNotice } from "./BoundContentNotice";
+import {
   resolvedBoundProfile,
   shouldShowBoundProfileWarning,
   type BoundProfileResolution,
@@ -152,6 +160,7 @@ import { loadCharacter, persistCharacterDraft } from "./character-drafts";
 import { needsContentUpdate } from "./content-update";
 import {
   CAMPAIGNS_CHANGED_EVENT,
+  activeBaseLayers,
   campaignChangeTarget,
   contentTarget,
   type ContentTarget,
@@ -324,6 +333,7 @@ export function CharacterEditorPage({
   characterShare,
   activeManifest,
   activeProfile,
+  manifests = [],
 }: {
   readonly characterId: string;
   readonly navigation: BuilderNavigation;
@@ -340,6 +350,9 @@ export function CharacterEditorPage({
   readonly characterShare?: boolean;
   readonly activeManifest?: ContentPackManifest;
   readonly activeProfile?: ContentProfileDefinition;
+  /** Every installed content pack, to say which of the character's are
+   *  missing when its content isn't here. */
+  readonly manifests?: readonly ContentPackManifest[];
 }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [reviewingContentUpdate, setReviewingContentUpdate] = useState(false);
@@ -354,6 +367,9 @@ export function CharacterEditorPage({
   >();
   const [boundProfileResolution, setBoundProfileResolution] =
     useState<BoundProfileResolution>("pending");
+  // Whether a bound profile made in another browser was recomposed here.
+  const [boundProfileRestore, setBoundProfileRestore] =
+    useState<BoundProfileRestoreOutcome>();
   const [, setRevision] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>({
     phase: "loading",
@@ -555,6 +571,7 @@ export function CharacterEditorPage({
     setEntities([]);
     setRestrictedIds(undefined);
     setBoundProfileResolution("pending");
+    setBoundProfileRestore(undefined);
     setLoadError(undefined);
     setInitialLoadSettled(false);
     characterLoadStartedAt.current = startedAt;
@@ -616,6 +633,14 @@ export function CharacterEditorPage({
           setBoundProfileResolution(resolvedBoundProfile(undefined, undefined));
           return;
         }
+        // A character made in another browser: its composed profile pack
+        // is recomposed here from the installed layers (digest-checked)
+        // before the builder opens.
+        const restore = await ensureBoundProfilePack(
+          loaded.profileBinding,
+        ).catch((): BoundProfileRestoreOutcome => "unavailable");
+        if (cancelled) return;
+        setBoundProfileRestore(restore);
         const pack = await appContentRuntime.getPack(
           loaded.profileBinding.packId,
         );
@@ -1582,6 +1607,42 @@ export function CharacterEditorPage({
       ? undefined
       : deityAlignmentIssue(deityAlignment, planningEvaluation, byId);
   const contentMissing = shouldShowBoundProfileWarning(boundProfileResolution);
+  const boundContent = boundContentMessage(
+    character.title,
+    character.profileBinding === undefined
+      ? undefined
+      : boundContentReport(
+          character.profileBinding,
+          manifests,
+          campaignRevisions?.revisions ?? [],
+          boundProfileRestore,
+        ),
+  );
+  const moveTargetLabel =
+    updateTarget === undefined
+      ? undefined
+      : contentTargetLabel(
+          updateTarget,
+          activeBaseLayers({
+            manifest: activeManifest,
+            profile: activeProfile,
+          }),
+          manifests,
+        );
+  // Pages that can't be calculated without content say what is missing
+  // and offer the fixes (the Build tab, Details' rules choices).
+  const boundContentNotice =
+    planningEvaluation === undefined && entities.length === 0 ? (
+      <BoundContentNotice
+        message={boundContent}
+        {...(moveTargetLabel === undefined
+          ? {}
+          : {
+              moveLabel: moveTargetLabel,
+              onMove: () => navigateToTarget({ kind: "content-update" }),
+            })}
+      />
+    ) : undefined;
   const evaluationFailure = evaluationStatus.startsWith(
     EVALUATION_FAILED_PREFIX,
   )
@@ -1600,12 +1661,7 @@ export function CharacterEditorPage({
     [
       // One cause, one issue: missing content outranks "content updated".
       ...(contentMissing
-        ? [
-            contentNotInstalledIssue(
-              character.title,
-              updateTarget !== undefined,
-            ),
-          ]
+        ? [contentNotInstalledIssue(boundContent, moveTargetLabel)]
         : needsContentUpdate(character.profileBinding, updateTarget)
           ? [contentUpdateIssue(character.title)]
           : []),
@@ -2757,8 +2813,8 @@ export function CharacterEditorPage({
                 className="choice-pane"
                 hidden={workspaceTab !== "build"}
               >
-                {planningEvaluation === undefined && entities.length === 0 ? (
-                  <p>Content is unavailable for planning.</p>
+                {boundContentNotice !== undefined ? (
+                  boundContentNotice
                 ) : planningEvaluation === undefined ? (
                   <div className="level-choice-tabs-layout">
                     <div className="level-choice-tab-bar">{levelPicker}</div>
@@ -3086,6 +3142,9 @@ export function CharacterEditorPage({
               ref={detailsScroll}
             >
               <CharacterDetailsEditor
+                {...(boundContentNotice === undefined
+                  ? {}
+                  : { contentMissing: boundContentNotice })}
                 viewStateScope={`${viewScope}/tab:details`}
                 active={workspaceTab === "details"}
                 candidatesListed={planningDetailFor?.workspace === "details"}

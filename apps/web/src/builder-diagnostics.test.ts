@@ -1203,13 +1203,24 @@ describe("deity alignment", () => {
     expect(deityAlignmentIssue(constraint, evaluation(), byId)).toBeUndefined();
   });
   it("raises missing content and failed evaluation as errors, not banners", () => {
-    expect(contentNotInstalledIssue("Ingi", true)).toMatchObject({
+    const message = {
+      summary: "Ingi was made with game content this browser doesn't have.",
+      lines: ["Base (version 0123abcd): missing"],
+      install: "base.4ecp in Settings → Game content",
+    };
+    expect(contentNotInstalledIssue(message, "Core")).toMatchObject({
       kind: "error",
       title: "Game content isn't installed",
+      // The Build tab's notice words, so the two never disagree.
+      detail:
+        "Ingi was made with game content this browser doesn't have. Base (version 0123abcd): missing.",
+      effect:
+        "Review moves it onto Core, or import base.4ecp in Settings → Game content to keep it as it is.",
       target: { kind: "content-update" },
     });
-    expect(contentNotInstalledIssue("Ingi", false).target).toEqual({
-      kind: "settings",
+    expect(contentNotInstalledIssue(message, undefined)).toMatchObject({
+      effect: "Import base.4ecp in Settings → Game content.",
+      target: { kind: "settings" },
     });
     const failed = evaluationFailedIssue("Worker crashed");
     expect(failed).toMatchObject({ kind: "error", detail: "Worker crashed" });

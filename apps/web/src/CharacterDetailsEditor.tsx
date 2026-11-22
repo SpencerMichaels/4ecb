@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { CharacterCommand, CharacterRecord } from "@4ecb/character-domain";
 import type { ContentEntity } from "@4ecb/content-domain";
@@ -175,8 +175,12 @@ export function CharacterDetailsEditor({
   onChooseCampaign = () => undefined,
   onDispatch,
   viewStateScope,
+  contentMissing,
 }: {
   readonly active: boolean;
+  /** In place of gender, alignment and deity when the character's content
+   *  isn't in this browser (the Build tab's `BoundContentNotice`). */
+  readonly contentMissing?: ReactNode;
   /** Whether `evaluation` lists every option (not only the picks), so the
    *  page has its final layout for a Review to land in. */
   readonly candidatesListed?: boolean;
@@ -370,7 +374,9 @@ export function CharacterDetailsEditor({
                   disabledReason={campaignDisabledReason}
                   onChoose={onChooseCampaign}
                 />
-                {evaluation === undefined ? (
+                {evaluation === undefined && contentMissing !== undefined ? (
+                  contentMissing
+                ) : evaluation === undefined ? (
                   <p className="field-help">
                     Rules content is unavailable for gender, alignment, and
                     deity.

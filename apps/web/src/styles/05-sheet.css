@@ -28,6 +28,12 @@
   z-index: 5;
 }
 
+/* Missing content, said above the preview's pages (CharacterSheetPage). */
+.sheet-page.is-print-preview > .view-source-status {
+  margin: 0 auto 1rem;
+  max-width: 88rem;
+}
+
 .sheet-page.is-print-preview .print-page {
   box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 18%);
   color: #111;

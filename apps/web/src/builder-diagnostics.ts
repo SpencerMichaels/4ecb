@@ -31,6 +31,7 @@ import {
   missingInventoryElements,
   type LoadoutSlotContext,
 } from "./equipment-ui";
+import type { BoundContentMessage } from "./bound-content";
 import { itemChoiceHeading, itemChoiceName } from "./item-choice-pages";
 
 export type BuilderIssueKind =
@@ -310,21 +311,28 @@ export function contentUpdateIssue(characterTitle: string): BuilderIssue {
   };
 }
 
-/** The content the character is pinned to isn't in this browser. When other
+/** The content the character is pinned to isn't in this browser, in the
+ * same words as the Build tab's notice (`boundContentMessage`). When other
  * content is active, moving onto it is the fix; otherwise Settings is. */
 export function contentNotInstalledIssue(
-  characterTitle: string,
-  canUpdate: boolean,
+  message: BoundContentMessage,
+  moveTarget: string | undefined,
 ): BuilderIssue {
   return {
     key: "content:not-installed",
     kind: "error",
     title: "Game content isn't installed",
-    detail: `The game content ${characterTitle || "this character"} uses isn't in this browser, so its choices can't be calculated. Its history stays editable.`,
-    effect: canUpdate
-      ? "Review moves it onto the game content in use."
-      : "Import or turn on its game content in Settings.",
-    target: canUpdate ? { kind: "content-update" } : { kind: "settings" },
+    detail: `${message.summary} ${message.lines.join("; ")}.`,
+    effect:
+      moveTarget !== undefined
+        ? `Review moves it onto ${moveTarget}${message.install === "" ? "" : `, or import ${message.install} to keep it as it is`}.`
+        : message.install === ""
+          ? "Turn on game content in Settings; Review then moves it onto that content."
+          : `Import ${message.install}.`,
+    target:
+      moveTarget !== undefined
+        ? { kind: "content-update" }
+        : { kind: "settings" },
   };
 }
 

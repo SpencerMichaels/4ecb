@@ -823,6 +823,41 @@
   inline-size: 2.5rem;
 }
 
+/* A character whose content isn't in this browser (BoundContentNotice):
+   the empty-state frame, with the content it was made with and its fixes. */
+.bound-content-notice {
+  margin-block: 3rem;
+  max-width: 36rem;
+  padding-inline: 1rem;
+}
+
+.bound-content-notice > .icon {
+  color: var(--warning);
+}
+
+.bound-content-notice > h4,
+.bound-content-notice strong {
+  color: var(--text);
+}
+
+.bound-content-layers {
+  list-style: none;
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+.bound-content-notice > p {
+  overflow-wrap: anywhere;
+}
+
+.bound-content-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
 /* The empty level page: the empty state, then what the level grants. It
    fills the layout's pane row and scrolls there. */
 .level-choice-empty {

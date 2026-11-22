@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from "react";
 
-import { CharacterRepository } from "@4ecb/browser-storage";
+import { CampaignRepository, CharacterRepository } from "@4ecb/browser-storage";
 import {
   characterDisplayName,
   normalizeSheetLayout,
@@ -23,8 +23,14 @@ import {
   type SheetCopyableSectionId,
   type SheetSectionId,
 } from "@4ecb/character-domain";
-import type { ContentPackManifest } from "@4ecb/content-pack";
+import type { CampaignDocument, ContentPackManifest } from "@4ecb/content-pack";
 import { appContentRuntime, type RulesRuntimeClient } from "./app-runtime";
+import {
+  boundContentMessage,
+  boundContentReport,
+  ensureBoundProfilePack,
+  type BoundProfileRestoreOutcome,
+} from "./bound-content";
 import {
   projectBuildForEvaluation,
   type EvaluatedCharacter,
@@ -198,6 +204,14 @@ export function CharacterSheetPage({
   const [evaluation, setEvaluation] = useState<EvaluatedCharacter>();
   const [evaluating, setEvaluating] = useState(false);
   const [contentLoaded, setContentLoaded] = useState(false);
+  // Whether a bound profile made in another browser was recomposed here,
+  // and the installed revisions of the character's campaign, to say what
+  // is missing when the content isn't here.
+  const [boundProfileRestore, setBoundProfileRestore] =
+    useState<BoundProfileRestoreOutcome>();
+  const [campaignRevisions, setCampaignRevisions] = useState<
+    readonly CampaignDocument[]
+  >([]);
   // Latched once the first sheet is ready, so settings changes that
   // re-evaluate keep the sheet on screen instead of reopening the loader.
   const [initialLoadSettled, setInitialLoadSettled] = useState(false);
@@ -225,16 +239,31 @@ export function CharacterSheetPage({
     setEvaluation(undefined);
     setEvaluationError(undefined);
     setContentLoaded(false);
+    setBoundProfileRestore(undefined);
+    setCampaignRevisions([]);
     void (async () => {
       try {
         const loaded = await loadCharacter(characters, characterId);
         setCharacter(loaded);
         setSheetLayout(normalizeSheetLayout(loaded?.sheetLayout));
         setItemCardsShown(holdingCardFlags(loaded));
-        if (loaded?.profileBinding !== undefined)
-          setContent(
-            await appContentRuntime.getPack(loaded.profileBinding.packId),
+        const binding = loaded?.profileBinding;
+        if (binding !== undefined) {
+          // A character made in another browser: its composed profile is
+          // recomposed here from the installed layers (digest-checked).
+          setBoundProfileRestore(
+            await ensureBoundProfilePack(binding).catch(
+              (): BoundProfileRestoreOutcome => "unavailable",
+            ),
           );
+          if (binding.campaign !== undefined)
+            setCampaignRevisions(
+              await new CampaignRepository()
+                .revisions(binding.campaign.campaignId)
+                .catch(() => []),
+            );
+          setContent(await appContentRuntime.getPack(binding.packId));
+        }
       } catch (reason: unknown) {
         setError(reason instanceof Error ? reason.message : String(reason));
       } finally {
@@ -655,26 +684,50 @@ export function CharacterSheetPage({
         }
       />
     );
-  const boundManifest =
-    character.profileBinding === undefined
-      ? undefined
-      : manifests.find(
-          (manifest) => manifest.packId === character.profileBinding?.packId,
-        );
-  const profileMismatch =
-    boundManifest !== undefined &&
-    character.profileBinding?.contentDigest !== undefined &&
-    boundManifest.contentDigest !== character.profileBinding.contentDigest;
+  // The bound pack as loaded: undefined, or another revision, when this
+  // browser doesn't have the character's content.
+  const boundManifest = exactProfile ? content?.manifest : undefined;
   const characterName = characterDisplayName(character) || "Unnamed character";
+  const missingContent =
+    boundManifest !== undefined
+      ? undefined
+      : boundContentMessage(
+          characterName,
+          character.profileBinding === undefined
+            ? undefined
+            : boundContentReport(
+                character.profileBinding,
+                manifests,
+                campaignRevisions,
+                boundProfileRestore,
+              ),
+        );
+  const missingContentText =
+    missingContent === undefined
+      ? ""
+      : [
+          missingContent.summary,
+          ...(missingContent.lines.length === 0
+            ? []
+            : [`${missingContent.lines.join("; ")}.`]),
+          missingContent.install === ""
+            ? "The builder can move it onto the content installed here."
+            : `To use it here, import ${missingContent.install}, or move it onto installed content in the builder.`,
+        ].join(" ");
   const identitySummary = model.identity
     .filter((entry) => ["Level", "Race", "Class"].includes(entry.label))
     .map((entry) => entry.value);
-  const recoveryHref =
-    character.profileBinding === undefined ? "#/settings" : "#/characters";
-  const recoveryLabel =
-    character.profileBinding === undefined
-      ? "Open game content settings"
-      : "Review the character library";
+  // Missing content is installed in Settings or moved off in the builder
+  // (its Build tab offers the move); anything else is reviewed there.
+  const recoveryLinks = [
+    ...(missingContent === undefined || missingContent.install === ""
+      ? []
+      : [{ href: "#/settings", label: "Open Settings" }]),
+    {
+      href: characterEditorHash(characterId, { workspace: "build" }),
+      label: "Open the builder",
+    },
+  ];
   const sourceNotice =
     model.source === "authoritative-evaluation" ? undefined : model.source ===
       "native-empty" ? (
@@ -683,30 +736,35 @@ export function CharacterSheetPage({
         created in the web builder and needs its exact content profile for an
         authoritative sheet.{" "}
         {boundManifest === undefined
-          ? `The bound content profile (${character.profileBinding?.packId ?? "unknown"}) is missing; re-import it to restore evaluation.`
-          : profileMismatch
-            ? `The installed ${boundManifest.name} revision differs from the one bound to this character; preview and adopt it in the library before evaluation.`
-            : evaluating
-              ? "The rules engine is evaluating the bound profile…"
-              : (evaluationError ??
-                `The exact ${boundManifest.name} profile is installed, but evaluation is not available.`)}
+          ? missingContentText
+          : evaluating
+            ? "The rules engine is evaluating the bound profile…"
+            : (evaluationError ??
+              `The exact ${boundManifest.name} profile is installed, but evaluation is not available.`)}
       </>
     ) : (
       <>
         <strong>Legacy cached calculations.</strong> Values shown here were
         computed by the original builder because an exact modern evaluation is
         not available.{" "}
-        {character.profileBinding === undefined
-          ? "No content profile is bound, so card rules text may be limited."
-          : boundManifest === undefined
-            ? `The bound content profile (${character.profileBinding.packId}) is missing; re-import it to restore evaluation and full card text.`
-            : profileMismatch
-              ? `The installed ${boundManifest.name} revision differs from the one bound to this character; preview and adopt it in the library before evaluation.`
-              : evaluating
-                ? "The rules engine is evaluating the bound profile…"
-                : (evaluationError ??
-                  `The exact ${boundManifest.name} profile is installed, but evaluation is not available.`)}
+        {boundManifest === undefined
+          ? missingContentText
+          : evaluating
+            ? "The rules engine is evaluating the bound profile…"
+            : (evaluationError ??
+              `The exact ${boundManifest.name} profile is installed, but evaluation is not available.`)}
       </>
+    );
+  const sourceStatus =
+    sourceNotice === undefined ? null : (
+      <aside className="view-source-status cache-warning" aria-live="polite">
+        <span>{sourceNotice}</span>
+        {recoveryLinks.map(({ href, label }) => (
+          <a href={href} key={href}>
+            {label}
+          </a>
+        ))}
+      </aside>
     );
   const powerCards = deckPowerCards(model.powers);
   const screenItems = resolvedLayout.deck.flatMap(({ card, group }) =>
@@ -817,6 +875,9 @@ export function CharacterSheetPage({
           )}
         </div>
       ) : null}
+      {/* The preview hides the screen view, so missing content is said
+          above the pages too (never printed: .cache-warning). */}
+      {showPrintPreview && missingContent !== undefined ? sourceStatus : null}
       <div className="screen-sheet-view">
         <header className="view-sheet-header">
           <div className="view-sheet-identity">
@@ -850,15 +911,7 @@ export function CharacterSheetPage({
         </header>
 
         {/* An exact evaluation is the expected case and needs no notice. */}
-        {sourceNotice === undefined ? null : (
-          <aside
-            className="view-source-status cache-warning"
-            aria-live="polite"
-          >
-            <span>{sourceNotice}</span>
-            <a href={recoveryHref}>{recoveryLabel}</a>
-          </aside>
-        )}
+        {sourceStatus}
 
         <nav aria-label="Character view sections" className="view-section-nav">
           <a href="#view-summary">Summary</a>
