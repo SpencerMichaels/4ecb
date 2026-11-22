@@ -781,6 +781,114 @@ export class ContentPackRepository {
     };
   }
 
+  /**
+   * Restores a character's bound profile pack when it isn't stored but its
+   * source layers are: a character moved between browsers (a `.4ecb`
+   * import, a share, a backup restore) carries a binding to a composed
+   * profile pack that only the browser that composed it has. Composing is
+   * deterministic, so the same layers (and campaign) under the same profile
+   * identity give the same pack; the result is stored only when its digest
+   * equals the binding's, so a character is never silently re-pinned.
+   *
+   * `profile` is the identity of an ordinary (non-campaign) profile;
+   * `campaign` is the installed campaign revision a campaign binding names.
+   * "stored": the bound pack is stored (already, or now); "mismatch": the
+   * layers composed to different content; "unavailable": a layer or the
+   * campaign isn't installed at the bound revision, or the binding isn't a
+   * composed profile of them. Composing takes seconds of CPU on a large
+   * pack: the app runs this in the content worker.
+   */
+  async restoreBoundProfile(
+    binding: CharacterProfileBinding,
+    profile: { readonly profileId: string; readonly name: string },
+    campaign?: CampaignDocument,
+  ): Promise<"stored" | "mismatch" | "unavailable"> {
+    if ((await this.manifest(binding.packId)) !== undefined) return "stored";
+    const layers = binding.layers ?? [];
+    const expectedDigest = binding.contentDigest;
+    if (expectedDigest === undefined || layers.length === 0)
+      return "unavailable";
+    const membership = binding.campaign;
+    let plan: {
+      readonly materializedPackId: string;
+      readonly layers: readonly ContentProfileLayer[];
+      readonly compose: () => Promise<ContentPack>;
+    };
+    try {
+      if (membership === undefined) {
+        const { manifests, materializedPackId, definition } =
+          await this.#profilePlan(
+            profile.profileId,
+            profile.name,
+            layers.map(({ packId }) => packId),
+          );
+        plan = {
+          materializedPackId,
+          layers: definition("").layers,
+          compose: async () =>
+            (
+              await composeContentPacks(
+                await this.#sourceLayerPacks(manifests),
+                { packId: materializedPackId, name: profile.name },
+              )
+            ).pack,
+        };
+      } else {
+        if (
+          campaign === undefined ||
+          campaign.campaignId !== membership.campaignId ||
+          campaign.contentDigest !== membership.contentDigest
+        )
+          return "unavailable";
+        const { base, materializedPackId, definition } =
+          await this.#campaignProfilePlan(
+            layers.slice(0, -1).map(({ packId }) => packId),
+            campaign,
+          );
+        plan = {
+          materializedPackId,
+          layers: definition("").layers,
+          compose: async () => {
+            const validation = await validateCampaign(campaign);
+            if (!validation.valid)
+              throw new Error(
+                `Invalid campaign: ${validation.errors.join("; ")}`,
+              );
+            return (
+              await composeCampaignProfile(
+                await this.#sourceLayerPacks(base),
+                campaign,
+                { packId: materializedPackId, name: campaign.name },
+              )
+            ).pack;
+          },
+        };
+      }
+    } catch {
+      // A layer isn't installed (or isn't a source pack).
+      return "unavailable";
+    }
+    const sameLayers =
+      plan.layers.length === layers.length &&
+      plan.layers.every(
+        (layer, index) =>
+          layer.packId === layers[index]?.packId &&
+          layer.contentDigest === layers[index]?.contentDigest,
+      );
+    if (!sameLayers || plan.materializedPackId !== binding.packId)
+      return "unavailable";
+    const pack = await plan.compose();
+    if (pack.manifest.contentDigest !== expectedDigest) return "mismatch";
+    await assertValidPack(pack);
+    await storeValidatedContentPack(
+      this.#databaseName,
+      pack,
+      new TextEncoder().encode(encodeContentPack(pack)).buffer,
+      { origin: "profile" },
+    );
+    return "stored";
+  }
+
   /** Checks profile source layers (installed, not materialized, server
    *  before personal) and returns their manifests in order. */
   async #sourceLayers(

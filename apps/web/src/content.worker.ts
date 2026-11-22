@@ -5,6 +5,7 @@ import {
   decodeAndValidateContentPackForStorage,
   storeAlreadyValidatedContentPack,
 } from "@4ecb/browser-storage/validated-pack-storage";
+import type { CharacterProfileBinding } from "@4ecb/character-domain";
 import type { CampaignDocument } from "@4ecb/content-pack";
 
 import type {
@@ -12,6 +13,7 @@ import type {
   ImportPackResponse,
   MaterializeCampaignProfileResponse,
   MaterializeProfileResponse,
+  RestoreBoundProfileResponse,
 } from "./worker-messages";
 
 // Heavy pack work (decode, validate, compose, encode, store) runs here so the
@@ -23,7 +25,8 @@ function respond(
   message:
     | ImportPackResponse
     | MaterializeCampaignProfileResponse
-    | MaterializeProfileResponse,
+    | MaterializeProfileResponse
+    | RestoreBoundProfileResponse,
 ): void {
   worker.postMessage(message);
 }
@@ -41,6 +44,12 @@ worker.onmessage = (event: MessageEvent<ContentWorkerRequest>) => {
       request.profileId,
       request.name,
       request.layerPackIds,
+    );
+  else if (request.type === "restore-bound-profile")
+    void restoreBoundProfile(
+      request.binding,
+      request.profile,
+      request.campaign,
     );
   else void importPack(request.buffer);
 };
@@ -89,6 +98,23 @@ async function materializeProfile(
       layerPackIds,
     );
     respond({ type: "profile", definition });
+  } catch (error: unknown) {
+    respond({ type: "error", message: errorMessage(error) });
+  }
+}
+
+async function restoreBoundProfile(
+  binding: CharacterProfileBinding,
+  profile: { readonly profileId: string; readonly name: string },
+  campaign: CampaignDocument | undefined,
+): Promise<void> {
+  try {
+    const outcome = await new ContentPackRepository().restoreBoundProfile(
+      binding,
+      profile,
+      campaign,
+    );
+    respond({ type: "bound-profile", outcome });
   } catch (error: unknown) {
     respond({ type: "error", message: errorMessage(error) });
   }

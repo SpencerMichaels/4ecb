@@ -395,6 +395,10 @@ export class AppContentRuntime {
             source: "storage",
             recordCount: pack?.entities.length ?? 0,
           });
+          // A missing pack may be installed or recomposed later
+          // (`ensureBoundProfilePack`); only found packs are retained.
+          if (pack === undefined && this.#packs.get(packId) === entry)
+            this.#packs.delete(packId);
           return pack;
         })
         .catch((error: unknown) => {

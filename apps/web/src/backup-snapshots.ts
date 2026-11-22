@@ -8,6 +8,7 @@ import { buildEvaluatedSheetModel } from "@4ecb/sheet-model";
 import type { CharacterSnapshot } from "@kit";
 
 import { appContentRuntime } from "./app-runtime";
+import { ensureBoundProfilePack } from "./bound-content";
 import { buildInfo } from "./build-info";
 import { characterSnapshot } from "./character-snapshot";
 import { inventoryCategory } from "./equipment-ui";
@@ -28,6 +29,8 @@ export async function evaluateStoredCharacter(
     throw new Error(
       `${purpose} requires an exact content profile revision bound to this character.`,
     );
+  // A character made in another browser: recompose its profile here.
+  await ensureBoundProfilePack(binding).catch(() => undefined);
   const pack = await appContentRuntime.getPack(binding.packId);
   if (
     pack === undefined ||

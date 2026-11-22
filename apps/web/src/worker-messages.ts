@@ -2,6 +2,7 @@ import type {
   CampaignProfileDefinition,
   ContentProfileDefinition,
 } from "@4ecb/browser-storage";
+import type { CharacterProfileBinding } from "@4ecb/character-domain";
 import type { CampaignDocument, ContentPackManifest } from "@4ecb/content-pack";
 
 export interface ImportPackRequest {
@@ -51,8 +52,26 @@ export type MaterializeProfileResponse =
     }
   | { readonly type: "error"; readonly message: string };
 
+/** Recomposes a character's bound profile pack from its installed layers
+ *  (a character made in another browser) off the main thread:
+ *  `ContentPackRepository.restoreBoundProfile`. */
+export interface RestoreBoundProfileRequest {
+  readonly type: "restore-bound-profile";
+  readonly binding: CharacterProfileBinding;
+  readonly profile: { readonly profileId: string; readonly name: string };
+  readonly campaign?: CampaignDocument;
+}
+
+export type RestoreBoundProfileResponse =
+  | {
+      readonly type: "bound-profile";
+      readonly outcome: "stored" | "mismatch" | "unavailable";
+    }
+  | { readonly type: "error"; readonly message: string };
+
 /** Everything the content worker accepts; one worker serves one request. */
 export type ContentWorkerRequest =
   | ContentImportRequest
   | MaterializeCampaignProfileRequest
-  | MaterializeProfileRequest;
+  | MaterializeProfileRequest
+  | RestoreBoundProfileRequest;

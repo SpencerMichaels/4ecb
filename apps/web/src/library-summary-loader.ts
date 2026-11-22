@@ -2,7 +2,10 @@ import type {
   CharacterLibrarySummary,
   CharacterRepository,
 } from "@4ecb/browser-storage";
-import type { CharacterBuild } from "@4ecb/character-domain";
+import type {
+  CharacterBuild,
+  CharacterProfileBinding,
+} from "@4ecb/character-domain";
 
 import {
   stampedLibrarySummary,
@@ -38,6 +41,9 @@ interface Waiting {
 export class LibrarySummaryLoader {
   readonly #createWorker: () => LibrarySummaryWorker;
   readonly #characters: LibrarySummaryCharacters;
+  readonly #ensureContent: (
+    binding: CharacterProfileBinding,
+  ) => Promise<unknown>;
   #worker: LibrarySummaryWorker | undefined;
   #profile: string | undefined;
   #running:
@@ -52,9 +58,15 @@ export class LibrarySummaryLoader {
   constructor(
     createWorker: () => LibrarySummaryWorker,
     characters: LibrarySummaryCharacters,
+    /** Makes the bound pack available first (`ensureBoundProfilePack`:
+     *  a character made in another browser is recomposed here). */
+    ensureContent: (
+      binding: CharacterProfileBinding,
+    ) => Promise<unknown> = () => Promise.resolve(),
   ) {
     this.#createWorker = createWorker;
     this.#characters = characters;
+    this.#ensureContent = ensureContent;
   }
 
   /** The character's freshly computed (and saved) summary; undefined when a
@@ -109,6 +121,8 @@ export class LibrarySummaryLoader {
     const profile = `${binding.packId}\0${binding.contentDigest}`;
     if (this.#profile !== profile) {
       this.#profile = undefined;
+      await this.#ensureContent(binding).catch(() => undefined);
+      if (this.#disposed) return undefined;
       await worker.initialize(binding.packId, binding.contentDigest);
       this.#profile = profile;
     }

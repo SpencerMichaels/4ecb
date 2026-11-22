@@ -10,6 +10,7 @@ import { campaignProfileMaterializer } from "./campaign-profile";
 import {
   composeCampaignProfileInWorker,
   composeProfileInWorker,
+  restoreBoundProfileInWorker,
   type ContentWorkerPort,
 } from "./content-worker-client";
 import type { ContentWorkerRequest } from "./worker-messages";
@@ -22,6 +23,11 @@ const storage = vi.hoisted(() => ({
     profileId: string;
     name: string;
     ids: readonly string[];
+  }[],
+  restoreCalls: [] as {
+    packId: string;
+    profileId: string;
+    campaignId: string | undefined;
   }[],
   failure: undefined as string | undefined,
 }));
@@ -88,6 +94,19 @@ vi.mock("@4ecb/browser-storage", async (importOriginal) => ({
       storage.profileCalls.push({ profileId, name, ids });
       if (storage.failure !== undefined) throw new Error(storage.failure);
       return profile;
+    }
+    async restoreBoundProfile(
+      binding: { packId: string },
+      identity: { profileId: string },
+      document?: CampaignDocument,
+    ) {
+      storage.restoreCalls.push({
+        packId: binding.packId,
+        profileId: identity.profileId,
+        campaignId: document?.campaignId,
+      });
+      if (storage.failure !== undefined) throw new Error(storage.failure);
+      return "stored";
     }
     async materializeCampaignProfile(
       ids: readonly string[],
@@ -205,5 +224,33 @@ describe("content profile compose in the content worker", () => {
     ).rejects.toThrow("Missing content profile layer personal");
     expect(worker.terminated()).toBe(2);
     storage.failure = undefined;
+  });
+});
+
+describe("bound profile restore in the content worker", () => {
+  it("recomposes in the worker and returns its outcome", async () => {
+    const worker = await inProcessWorker();
+    storage.failure = undefined;
+    await expect(
+      restoreBoundProfileInWorker(
+        {
+          packId: definition.materializedPackId,
+          contentDigest: definition.contentDigest,
+          layers: definition.layers,
+          campaign: definition.campaign,
+        },
+        { profileId: "browser-active-profile", name: "Active" },
+        campaign,
+        worker.create,
+      ),
+    ).resolves.toBe("stored");
+    expect(storage.restoreCalls).toEqual([
+      {
+        packId: definition.materializedPackId,
+        profileId: "browser-active-profile",
+        campaignId: "golarion",
+      },
+    ]);
+    expect(worker.terminated()).toBe(1);
   });
 });

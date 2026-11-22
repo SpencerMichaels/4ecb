@@ -6,6 +6,7 @@ import type {
   CampaignProfileDefinition,
   ContentProfileDefinition,
 } from "@4ecb/browser-storage";
+import type { CharacterProfileBinding } from "@4ecb/character-domain";
 import type { CampaignDocument } from "@4ecb/content-pack";
 
 import type {
@@ -13,12 +14,18 @@ import type {
   MaterializeCampaignProfileResponse,
   MaterializeProfileRequest,
   MaterializeProfileResponse,
+  RestoreBoundProfileRequest,
+  RestoreBoundProfileResponse,
 } from "./worker-messages";
 
 type ContentWorkerAwaitedRequest =
-  MaterializeCampaignProfileRequest | MaterializeProfileRequest;
+  | MaterializeCampaignProfileRequest
+  | MaterializeProfileRequest
+  | RestoreBoundProfileRequest;
 type ContentWorkerAwaitedResponse =
-  MaterializeCampaignProfileResponse | MaterializeProfileResponse;
+  | MaterializeCampaignProfileResponse
+  | MaterializeProfileResponse
+  | RestoreBoundProfileResponse;
 
 /** The subset of `Worker` the client uses, so tests can drive the worker
  *  module in process. */
@@ -94,6 +101,27 @@ export function composeProfileInWorker(
     { type: "materialize-profile", profileId, name, layerPackIds },
     (response) =>
       response.type === "profile" ? response.definition : undefined,
+    createWorker,
+  );
+}
+
+/** Recomposes a character's bound profile pack from its installed layers
+ *  in the content worker; stored only when its digest matches. */
+export function restoreBoundProfileInWorker(
+  binding: CharacterProfileBinding,
+  profile: { readonly profileId: string; readonly name: string },
+  campaign: CampaignDocument | undefined,
+  createWorker: ContentWorkerFactory = createContentWorker,
+): Promise<"stored" | "mismatch" | "unavailable"> {
+  return requestContentWorker(
+    {
+      type: "restore-bound-profile",
+      binding,
+      profile,
+      ...(campaign === undefined ? {} : { campaign }),
+    },
+    (response) =>
+      response.type === "bound-profile" ? response.outcome : undefined,
     createWorker,
   );
 }

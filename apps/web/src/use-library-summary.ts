@@ -6,6 +6,7 @@ import {
   type CharacterLibrarySummary,
 } from "@4ecb/browser-storage";
 
+import { ensureBoundProfilePack } from "./bound-content";
 import { freshLibrarySummary } from "./library-summary";
 import {
   LibrarySummaryLoader,
@@ -53,6 +54,9 @@ export function useLibrarySummary(
     const created = new LibrarySummaryLoader(
       optionsRef.current.createWorker ?? (() => new RulesWorkerClient()),
       optionsRef.current.characters ?? new CharacterRepository(),
+      optionsRef.current.createWorker === undefined
+        ? ensureBoundProfilePack
+        : undefined,
     );
     loader.current = created;
     return () => {
