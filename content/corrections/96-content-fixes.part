@@ -328,4 +328,14 @@ Choose a Skill for +2 Bonus
   <AppendNodes internal-id="ID_FMP_MAGIC_ITEM_1819">
     <specific name="Armor">Chain, Scale, Plate</specific>
   </AppendNodes>
+
+  <!-- Hybrid Sentinel (Dragon 400, 37-hybrid.part) lists Insight among its
+       Class Skills, but 02-base.part's Insight record leaves
+       ID_FMP_HYBRID_CLASS_894 out of its Category while every other listed
+       skill has it, so a hybrid sentinel's $$HYBRID skill choice never
+       offered Insight (legacy included). Add the class to Insight's
+       categories. -->
+  <AppendNodes internal-id="ID_INTERNAL_SKILL_TRAINING_INSIGHT">
+    <Category>ID_FMP_HYBRID_CLASS_894</Category>
+  </AppendNodes>
 </D20Rules>
