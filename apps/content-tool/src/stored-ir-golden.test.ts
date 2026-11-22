@@ -3,7 +3,8 @@
  * and stores the result with a version (`_Power Text IR`, `_Prerequisite
  * IR`, `_Associate Stat Block`, `_Creature Stat Block`,
  * `_Note Values IR`, `_Formula Items IR`, `_Prose Bonuses IR`,
- * `_Resource Clauses IR`, `_Power Mentions IR`, `_Item Rules Text IR`); the engine
+ * `_Resource Clauses IR`, `_Power Mentions IR`, `_Item Rules Text IR`,
+ * `_Granted Benefits IR`); the engine
  * trusts a stored field whose
  * version matches. A parser change without a version bump would leave every
  * older pack with stale IR that synthetic tests never see.
@@ -32,6 +33,8 @@ import {
   CREATURE_STAT_BLOCK_VERSION,
   FORMULA_ITEMS_FIELD,
   FORMULA_ITEMS_VERSION,
+  GRANTED_BENEFITS_FIELD,
+  GRANTED_BENEFITS_VERSION,
   ITEM_RULES_TEXT_FIELD,
   ITEM_RULES_TEXT_VERSION,
   NOTE_VALUES_FIELD,
@@ -47,6 +50,7 @@ import {
   RESOURCE_CLAUSES_FIELD,
   RESOURCE_CLAUSES_VERSION,
   withStoredFormulaItems,
+  withStoredGrantedBenefits,
   withStoredPowerMentions,
 } from "@4ecb/content-domain";
 import { parseD20Rules } from "@4ecb/legacy-wotc";
@@ -60,8 +64,10 @@ const UPDATE_COMMAND =
   "UPDATE_STORED_IR_GOLDEN=1 pnpm vitest run apps/content-tool/src/stored-ir-golden.test.ts";
 
 const parsed = parseD20Rules(fixture, "stored-ir-golden/fixture.xml");
-const entities = withStoredPowerMentions(
-  withStoredFormulaItems(withStoredPrerequisiteIr(parsed.entities)),
+const entities = withStoredGrantedBenefits(
+  withStoredPowerMentions(
+    withStoredFormulaItems(withStoredPrerequisiteIr(parsed.entities)),
+  ),
 );
 
 interface Golden {
@@ -149,6 +155,13 @@ const kinds = [
     constant:
       "ITEM_RULES_TEXT_VERSION (packages/content-domain/src/item-rules-text.ts)",
     file: "item-rules-text.golden.json",
+  },
+  {
+    field: GRANTED_BENEFITS_FIELD,
+    version: GRANTED_BENEFITS_VERSION,
+    constant:
+      "GRANTED_BENEFITS_VERSION (packages/content-domain/src/granted-benefits.ts)",
+    file: "granted-benefits.golden.json",
   },
 ] as const;
 

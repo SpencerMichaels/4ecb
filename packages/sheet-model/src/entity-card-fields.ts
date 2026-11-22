@@ -1,4 +1,9 @@
-import type { ContentEntity } from "@4ecb/content-domain";
+import {
+  GRANTED_BENEFITS_FIELD,
+  type ContentEntity,
+} from "@4ecb/content-domain";
+
+import { grantedBenefitsText } from "./granted-benefits-text";
 
 const key = (value: string) => value.trim().toLocaleLowerCase();
 
@@ -249,8 +254,11 @@ const PLACEMENTS: Readonly<
  * short fields whose size does not vary widely, one-word labels, never a
  * short field after a variable one on a line; phrases and sentences are
  * labelled body lines; nothing the card already shows elsewhere (title,
- * type bar, footer, fold heading, level tag) appears again. Undefined for
- * a type without placements: its card lists its specifics as authored.
+ * type bar, footer, fold heading, level tag) appears again. Every type's
+ * last body line is "Grants": what its rules give that its own text never
+ * says (`grantedBenefitsText`; the Escaped Slave theme's "Bluff
+ * training"). Undefined for a type without placements and grants: its card
+ * lists its specifics as authored.
  * Deities have their own (`deityCardFields`), items theirs
  * (`print-item-presentation.ts`).
  */
@@ -276,7 +284,15 @@ export function entityCardFieldPlacements(
   entity: ContentEntity,
 ): readonly CardFieldPlacement[] | undefined {
   const placementsFor = PLACEMENTS[key(entity.type)];
-  if (placementsFor === undefined) return undefined;
+  // What its rules grant unstated (a variable list: a body line).
+  const grants: CardFieldPlacement = {
+    label: "Grants",
+    value: grantedBenefitsText(entity),
+    place: "body",
+    specifics: [GRANTED_BENEFITS_FIELD],
+  };
+  if (placementsFor === undefined)
+    return grants.value === undefined ? undefined : [grants];
   const value = (...names: string[]) => {
     // A name matches in any case ("type" and "Type" are one field); the
     // first authored value wins.
@@ -286,7 +302,7 @@ export function entityCardFieldPlacements(
           return field.value.trim();
     return undefined;
   };
-  return placementsFor({
+  const placements = placementsFor({
     value,
     at: (label, place, ...names) => ({
       label,
@@ -296,4 +312,5 @@ export function entityCardFieldPlacements(
     }),
     grantsPower: value("Powers", "_DisplayPowers") !== undefined,
   });
+  return grants.value === undefined ? placements : [...placements, grants];
 }

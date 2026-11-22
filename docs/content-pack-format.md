@@ -375,7 +375,11 @@ by name to the records "<formula> (level N)" and "<formula> (heroic|paragon|epic
 tier)") also depends on other records, so `composeContentPacks` links it
 again over the composed (and patched) records of every multi-layer pack: a
 later layer may add, replace or rename a version, and the sheet reads the
-field without a fallback. It then
+field without a fallback. `_Power Mentions IR` and `_Granted Benefits IR`
+(D128: what an option's unconditional rules grant that its card's text
+never states, such as the Escaped Slave theme's Bluff training) are linked
+again the same way: a later layer may rename a granted record, and a
+campaign's rule patch may add a grant or its text patch state one. It then
 resolves
 the restrictions against the patched records: an ID rule matches ignoring
 case (in the composed record's spelling; an ID with no record is kept as

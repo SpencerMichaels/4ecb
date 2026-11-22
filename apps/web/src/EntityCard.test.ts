@@ -107,6 +107,28 @@ describe("shared entity-card details", () => {
     expect(markup).not.toContain("Role &amp; Power Source");
   });
 
+  it("says what a theme's rules grant that its lore doesn't (Escaped Slave)", () => {
+    const markup = renderToStaticMarkup(
+      createElement(EntityCardBody, {
+        entity: entity("Theme", [
+          field(
+            "_Granted Benefits IR",
+            JSON.stringify({
+              version: 1,
+              benefits: [{ kind: "training", name: "Bluff" }],
+            }),
+            0,
+          ),
+        ]),
+        hideFlavortext: false,
+      }),
+    );
+    expect(markup).toContain(
+      '<dt>Grants</dt><dd class="preserve-lines">Bluff training</dd>',
+    );
+    expect(markup).not.toContain("Granted Benefits IR");
+  });
+
   it("uses semantic prose for long specifics while preserving scalar and tabular fields", () => {
     const rulesItem = field(
       "Rules Item",

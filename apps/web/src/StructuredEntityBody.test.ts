@@ -139,6 +139,41 @@ describe("structured race, class and background cards", () => {
     expect(markup).not.toContain("Someone else&#x27;s stance.");
   });
 
+  it("says what a listed feature grants that its text doesn't", () => {
+    const grants = JSON.stringify({
+      version: 1,
+      benefits: [
+        {
+          kind: "proficiency",
+          name: "Weapon Proficiency (Monk Unarmed Strike)",
+        },
+      ],
+    });
+    const monk = entity("CLASS_MONK_TEST", "Monk", "Class", {
+      _PARSED_CLASS_FEATURE: "Unarmed Combatant,Flurry",
+    });
+    const unarmed = entity(
+      "FEATURE_UNARMED",
+      "Unarmed Combatant",
+      "Class Feature",
+      { Class: "CLASS_MONK_TEST", "_Granted Benefits IR": grants },
+      "You can use the monk unarmed strike.",
+    );
+    // Shown by its short description alone, which may already say it.
+    const flurry = entity("FEATURE_FLURRY", "Flurry", "Class Feature", {
+      Class: "CLASS_MONK_TEST",
+      "Short Description": "Proficient with your fists",
+      "_Granted Benefits IR": grants,
+    });
+    const markup = render(monk, [unarmed, flurry]);
+    expect(markup).toContain(
+      "You can use the monk unarmed strike.</p></div>" +
+        '<dl class="candidate-fields"><div><dt>Grants</dt>' +
+        '<dd class="preserve-lines">Weapon Proficiency (Monk Unarmed Strike)</dd>',
+    );
+    expect(markup.match(/<dt>Grants<\/dt>/gu)).toHaveLength(1);
+  });
+
   it("puts a background's benefit before its common knowledge", () => {
     const markup = render(
       entity("BACKGROUND_CITY", "Harbor City", "Background", {

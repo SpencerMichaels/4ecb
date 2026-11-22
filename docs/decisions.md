@@ -5827,3 +5827,51 @@ never puts there.
   covers is then a rider, off by default (D099). A pack without the field
   gets no such lines: the link needs the whole pack, so there is no
   evaluation-time fallback.
+
+### D128 — Option cards say what their rules grant that their text doesn't
+
+Status: accepted (2026-11-22, owner bug report: the Escaped Slave theme).
+
+The Escaped Slave theme (Dragon 390, `ID_FMP_THEME_768`) grants Bluff
+training (`grant ID_INTERNAL_SKILL_TRAINING_BLUFF type="Skill Training"`),
+but the record holds only lore and powers: no Benefit field, and the
+description never names Bluff. The card a player inspects said nothing of it.
+
+- **What counts.** An option's unconditional rules, through the internal
+  grant bundles races and classes use (`type="Grants"`): skill training,
+  class skills (`modify … Field="UniversalClassSkill"`), languages,
+  proficiencies, vision other than normal, and constant numeric statadds to
+  abilities, AC and defenses, skills (`<Skill> Misc`), initiative, speed,
+  saving throws and healing surges. Choices (`select`) are the Build tab's
+  own choices; conditional rules (`requires`, `wearing`, `not-wearing`,
+  `condition`, `zero`, `non-zero`) and granted features, feats and powers
+  (their own cards) are left out. Types: race, class, hybrid class, theme,
+  background, background choice, feat, paragon path, epic destiny, class
+  feature, racial trait, trait package, domain.
+- **Never repeat the text.** A benefit is dropped when one sentence of the
+  description, or one authored field the card shows ("Name: value"; the
+  Short Description only for race, class and background cards, whose lede
+  it is), names its subject together with its kind: "train…" for training,
+  "class skill" for a class skill, "proficien…" (or "implement…" for an
+  implement) for a proficiency, the bonus's number (digits, "two", or for
+  one "an extra"/"additional") for a bonus. "All defenses", "all skill
+  checks"/"Wisdom-based skills" and "all the languages" cover each member;
+  a field named for the stat (a class's "Healing Surges") states it
+  whatever number it prints. This is text matching, so it runs at pack
+  build as a stored IR (`_Granted Benefits IR`, content-domain
+  `granted-benefits.ts`, version 1, golden-tested), linked against the
+  whole record set and again by `composeContentPacks`.
+- **Where it shows.** A "Grants" labelled body line (a variable list, so
+  never the subheader), the last body placement of every type in
+  sheet-model `entity-card-fields.ts`, worded by `grantedBenefitsText`
+  ("Bluff training"; "Implement Proficiency (Orb, Staff, Wand, Tome)";
+  "+2 Constitution"; a later grant "… at level 11"). The same placement
+  reaches the builder detail cards, the traits and features a race or class
+  card lists inside itself, and printed reference entries.
+- **Survey** (full pack, 2026-11-22): 2,795 granted benefits on option
+  records, of which 66 records had 100 benefits no text states: 32 feats
+  (mostly multiclass and implement feats whose text says "you can use
+  wizard implements"), 31 class features (internal choice options such as
+  Divine Spark Constitution, pact weapons, Callidyrr Dragoon weapon picks),
+  2 hybrid classes, and the Escaped Slave theme. Races, racial traits,
+  backgrounds and background choices state everything they grant.

@@ -213,6 +213,7 @@ export {
   type CardFieldPlacement,
   type EntityCardFields,
 } from "./entity-card-fields";
+export { grantedBenefitsText } from "./granted-benefits-text";
 export {
   deityDomains,
   deityCountsAs,

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 
 import { isUserFacingSpecific, type ContentEntity } from "@4ecb/content-domain";
-import { entityCardFields } from "@4ecb/sheet-model";
+import { entityCardFields, grantedBenefitsText } from "@4ecb/sheet-model";
 
 import { contentSpecificValue } from "./builder-ui";
 import { namedClassFeatures, racialTraits } from "./detail-stack";
@@ -52,6 +52,9 @@ interface Trait {
   readonly id: string;
   readonly name: string;
   readonly text: string;
+  /** What its rules grant that its text doesn't say (a Monk's Unarmed
+   *  Combatant: "Weapon Proficiency (Monk Unarmed Strike)"). */
+  readonly grants?: string;
 }
 
 function TraitList({
@@ -70,6 +73,11 @@ function TraitList({
           <li key={trait.id}>
             <strong>{trait.name}</strong>
             <Prose value={trait.text} />
+            {trait.grants === undefined ? null : (
+              <CardFieldLines
+                fields={[{ label: "Grants", value: trait.grants }]}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -78,13 +86,16 @@ function TraitList({
 }
 
 function traitOf(entity: ContentEntity): Trait {
+  const description = entity.description.trim();
+  // The pack build checked the grants against the description; a trait
+  // shown by its short description alone may already say them.
+  const grants = description === "" ? undefined : grantedBenefitsText(entity);
   return {
     id: entity.id,
     name: entity.name,
     text:
-      entity.description.trim() ||
-      contentSpecificValue(entity, "Short Description") ||
-      "",
+      description || contentSpecificValue(entity, "Short Description") || "",
+    ...(grants === undefined ? {} : { grants }),
   };
 }
 

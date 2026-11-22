@@ -15,6 +15,7 @@ import {
 } from "@4ecb/content-pack";
 import {
   withStoredFormulaItems,
+  withStoredGrantedBenefits,
   withStoredPowerMentions,
 } from "@4ecb/content-domain";
 import { D20RulesParser } from "@4ecb/legacy-wotc";
@@ -52,13 +53,16 @@ async function build(arguments_: ParsedArguments): Promise<void> {
 
   const parsed = parser.close();
   // Prerequisites are internalized, alchemical formulas linked to the item
-  // versions they create, and feats and items to the powers they name,
-  // against the finished record set, once.
+  // versions they create, feats and items to the powers they name, and
+  // options to what their rules grant unstated, against the finished
+  // record set, once.
   const pack = await buildContentPack(
     {
       ...parsed,
-      entities: withStoredPowerMentions(
-        withStoredFormulaItems(withStoredPrerequisiteIr(parsed.entities)),
+      entities: withStoredGrantedBenefits(
+        withStoredPowerMentions(
+          withStoredFormulaItems(withStoredPrerequisiteIr(parsed.entities)),
+        ),
       ),
     },
     { packId, name },

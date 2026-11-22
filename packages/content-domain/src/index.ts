@@ -251,6 +251,7 @@ export * from "./associate-stat-block";
 export * from "./creature-stat-block";
 export * from "./formula-items";
 export * from "./item-rules-text";
+export * from "./granted-benefits";
 export * from "./power-mentions";
 export * from "./power-text";
 export * from "./power-field-bonuses";

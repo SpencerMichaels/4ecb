@@ -2,7 +2,8 @@
 <!--
   Synthetic input for stored-ir-golden.test.ts: the text the pack build parses
   into _Power Text IR, _Associate Stat Block, _Creature Stat Block,
-  _Prerequisite IR, _Note Values IR and _Prose Bonuses IR, written in
+  _Prerequisite IR, _Note Values IR, _Prose Bonuses IR and
+  _Granted Benefits IR, written in
   the spellings real records use. Changing this file means regenerating the
   goldens (see the test); it never needs a version bump by itself.
 -->
@@ -519,5 +520,46 @@ Merging Table
 &lt;table&gt;1d4	Effect
 1-2	The creature is dazed (save ends).
 3-4	The creature is slowed (save ends).&lt;/table&gt;
+  </RulesElement>
+  <!-- Granted benefits: what an option's rules grant and its text doesn't say. -->
+  <RulesElement internal-id="ID_GOLDEN_SKILL_TRAINING_BLUFF" name="Bluff" type="Skill Training" source="Synthetic" />
+  <RulesElement internal-id="ID_GOLDEN_LANGUAGE_COMMON" name="Common" type="Language" source="Synthetic" />
+  <RulesElement internal-id="ID_GOLDEN_LANGUAGE_GIANT" name="Giant" type="Language" source="Synthetic" />
+  <RulesElement internal-id="ID_GOLDEN_VISION_LOW-LIGHT" name="Low-light" type="Vision" source="Synthetic" />
+  <RulesElement internal-id="ID_GOLDEN_THEME_ESCAPED" name="Golden Escapee" type="Theme" source="Synthetic">
+    Lore that never names the skill it trains.
+    <rules>
+      <grant name="ID_GOLDEN_SKILL_TRAINING_BLUFF" type="Skill Training" />
+    </rules>
+  </RulesElement>
+  <RulesElement internal-id="ID_GOLDEN_GRANTS_GOLIATH" name="Goliath" type="Grants" source="Synthetic">
+    <rules>
+      <grant name="ID_GOLDEN_LANGUAGE_COMMON" type="Language" />
+      <grant name="ID_GOLDEN_LANGUAGE_GIANT" type="Language" />
+      <grant name="ID_GOLDEN_VISION_LOW-LIGHT" type="Vision" />
+    </rules>
+  </RulesElement>
+  <RulesElement internal-id="ID_GOLDEN_RACE_GOLIATH" name="Golden Goliath" type="Race" source="Synthetic">
+    <specific name="Languages">Common</specific>
+    <rules>
+      <grant name="ID_GOLDEN_GRANTS_GOLIATH" type="Grants" />
+      <statadd name="Athletics Misc" value="+2" />
+      <statadd name="Will Defense" value="+1" requires="ID_GOLDEN_CLASS_FIGHTER" />
+    </rules>
+  </RulesElement>
+  <RulesElement internal-id="ID_GOLDEN_FEAT_STURDY" name="Golden Sturdy" type="Feat" source="Synthetic">
+    You gain two additional healing surges.
+    <rules>
+      <statadd name="Healing Surges" value="+2" />
+      <statadd name="Fortitude Defense" value="+1" />
+      <grant name="ID_GOLDEN_PROFICIENCY_LONGSWORD" type="Proficiency" Level="11" />
+    </rules>
+  </RulesElement>
+  <RulesElement internal-id="ID_GOLDEN_BACKGROUND_CHOICE_BLUFF" name="Bluff" type="Background Choice" source="Synthetic">
+    Gain a +2 bonus to Bluff checks.
+    <rules>
+      <modify name="Bluff" type="Skill Training" Field="UniversalClassSkill" value="true" />
+      <statadd name="Bluff Misc" value="+2" />
+    </rules>
   </RulesElement>
 </D20Rules>

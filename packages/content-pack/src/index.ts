@@ -12,6 +12,7 @@ import {
   MAX_ENTITY_ALIASES,
   withoutStoredPrerequisiteIr,
   withStoredFormulaItems,
+  withStoredGrantedBenefits,
   withStoredPowerMentions,
 } from "@4ecb/content-domain";
 
@@ -293,15 +294,19 @@ export async function composeContentPacks(
     left.id.localeCompare(right.id),
   );
   const layer = campaignLayer?.(layered);
-  // A formula's stored item versions and a feat's or item's stored power
-  // mentions were linked within its own pack; over several layers (or a
-  // campaign's patches) a later layer may add, replace or rename a version
-  // or a power, so the composed records are linked again.
+  // A formula's stored item versions, a feat's or item's stored power
+  // mentions and an option's stored granted benefits were linked within its
+  // own pack; over several layers (or a campaign's patches) a later layer
+  // may add, replace or rename a version, a power or a granted record, or
+  // patch the text that states a grant, so the composed records are linked
+  // again.
   const patched = layer?.entities ?? layered;
   const entities =
     packs.length === 1 && layer === undefined
       ? patched
-      : withStoredPowerMentions(withStoredFormulaItems(patched));
+      : withStoredGrantedBenefits(
+          withStoredPowerMentions(withStoredFormulaItems(patched)),
+        );
   const pack = await buildPack(
     {
       gameSystem: gameSystem ?? "D&D4E",

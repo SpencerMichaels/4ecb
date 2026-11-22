@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "fixture": "7fb5117ed8a24542895537671bbd8e85e7a0657a8985ab911a3d3371b15413fe",
+  "output": {
+    "ID_GOLDEN_THEME_ESCAPED": {
+      "version": 1,
+      "benefits": [
+        {
+          "kind": "training",
+          "name": "Bluff"
+        }
+      ]
+    },
+    "ID_GOLDEN_RACE_GOLIATH": {
+      "version": 1,
+      "benefits": [
+        {
+          "kind": "language",
+          "name": "Giant"
+        },
+        {
+          "kind": "vision",
+          "name": "Low-light"
+        },
+        {
+          "kind": "bonus",
+          "name": "Athletics",
+          "value": 2
+        }
+      ]
+    },
+    "ID_GOLDEN_FEAT_STURDY": {
+      "version": 1,
+      "benefits": [
+        {
+          "kind": "bonus",
+          "name": "Fortitude",
+          "value": 1
+        },
+        {
+          "kind": "proficiency",
+          "name": "Weapon Proficiency (Longsword)",
+          "level": 11
+        }
+      ]
+    },
+    "ID_GOLDEN_BACKGROUND_CHOICE_BLUFF": {
+      "version": 1,
+      "benefits": [
+        {
+          "kind": "class skill",
+          "name": "Bluff"
+        }
+      ]
+    }
+  }
+}

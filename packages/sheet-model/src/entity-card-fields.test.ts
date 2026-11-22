@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { ContentEntity } from "@4ecb/content-domain";
+import {
+  GRANTED_BENEFITS_FIELD,
+  GRANTED_BENEFITS_VERSION,
+  type ContentEntity,
+} from "@4ecb/content-domain";
 
 import { entityCardFields, layoutCardFields } from "./entity-card-fields";
+import { grantedBenefitsText } from "./granted-benefits-text";
 
 function entity(
   type: string,
@@ -101,5 +106,67 @@ describe("entityCardFields", () => {
       "associated power info",
       "special",
     ]);
+  });
+});
+
+describe("granted benefits line", () => {
+  const grants = (benefits: readonly unknown[]) =>
+    JSON.stringify({ version: GRANTED_BENEFITS_VERSION, benefits });
+
+  it("ends the body with what the rules grant unstated (Escaped Slave)", () => {
+    const fields = entityCardFields(
+      entity("Theme", {
+        "Power Name": "Spells",
+        [GRANTED_BENEFITS_FIELD]: grants([{ kind: "training", name: "Bluff" }]),
+      }),
+    );
+    expect(fields?.body).toEqual([
+      { label: "Grants", value: "Bluff training" },
+    ]);
+    expect(fields?.placed.has(GRANTED_BENEFITS_FIELD.toLocaleLowerCase())).toBe(
+      true,
+    );
+  });
+
+  it("gives a type without placements the line alone", () => {
+    expect(entityCardFields(entity("Background Choice", {}))).toBeUndefined();
+    expect(
+      entityCardFields(
+        entity("Background Choice", {
+          [GRANTED_BENEFITS_FIELD]: grants([
+            { kind: "class skill", name: "Bluff" },
+          ]),
+        }),
+      )?.body,
+    ).toEqual([{ label: "Grants", value: "Bluff as a class skill" }]);
+  });
+
+  it("groups each kind, a later level naming its level", () => {
+    expect(
+      grantedBenefitsText(
+        entity("Feat", {
+          [GRANTED_BENEFITS_FIELD]: grants([
+            { kind: "proficiency", name: "Implement Proficiency (Orb)" },
+            { kind: "proficiency", name: "Implement Proficiency (Staff)" },
+            { kind: "proficiency", name: "Military Axe" },
+            { kind: "language", name: "Giant" },
+            { kind: "language", name: "Primordial" },
+            { kind: "vision", name: "Low-light" },
+            { kind: "bonus", name: "Constitution", value: 2 },
+            { kind: "bonus", name: "healing surges", value: -1 },
+            { kind: "training", name: "Bluff", level: 11 },
+            { kind: "training", name: "Stealth", level: 11 },
+            { kind: "class skill", name: "Insight" },
+            { kind: "class skill", name: "Nature" },
+          ]),
+        }),
+      ),
+    ).toBe(
+      "Implement Proficiency (Orb, Staff), Military Axe proficiency; " +
+        "Giant and Primordial languages; low-light vision; " +
+        "+2 Constitution, -1 healing surges; " +
+        "Bluff and Stealth training at level 11; " +
+        "Insight and Nature as class skills",
+    );
   });
 });
