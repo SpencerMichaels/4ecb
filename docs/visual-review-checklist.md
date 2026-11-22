@@ -1838,6 +1838,86 @@ Wrenching Abjuration (e.g. retrain Skill Focus) as in the playtest.
     hyphen instead of an en dash, "simple melee, simple ranged" spelled
     out, or a near-empty continuation page.
 
+## Pass 28: Skald playtest fixes and tab view state (2026-11-22)
+
+Use the dev server with a rebuilt `tmp/content/full-local.4ecp` (the Grants
+line and the Hybrid Sentinel Insight correction are stored at pack build).
+"The Skald" is the player's save, `tmp/skald-bluff/new-character.4ecb`
+(Halfling Skald, Escaped Slave theme), imported in the library. Check at
+140% zoom and in both themes.
+
+- [ ] **Theme and selects.** Added 2026-11-22.
+  - **Where:** Settings Theme on System with a light browser/OS, then Dark,
+    then Light under a dark browser; the Skald's Details tab Campaign select
+    (open it), the Shop toolbar and Loadout selects; Tab once on the library
+    for the skip link; `?preview=1` in dark theme.
+  - **Expect:** every closed select and open list matches the app theme
+    (light on light, navy with light text in dark), scrollbars too; the
+    skip link readable; the print paper and its scrollbar light.
+  - **Wrong if:** white text on a white list in any combination (Firefox and
+    Chromium).
+- [ ] **Skald level 1: titles, counts, incomplete marks.** Added 2026-11-22.
+  - **Where:** a new level-1 Skald, Build tab; Skills and Powers tabs.
+  - **Expect:** Skills stays orange after one pick and clears only when all
+    are chosen; Arcana "Trained — Skald" (and on the Skald save Bluff
+    "Trained — Escaped Slave") as disabled rows, alphabetical; Powers lists
+    "Daily Power" and "Daily Power (Master of Story and Song)"; the at-will
+    table's toolbar reads "0 of 2 chosen" beside "N shown", "1 of 2" after a
+    pick, on one line; single-pick tables show no "1 of 1"; Backgrounds
+    reads "N of 6 chosen".
+  - **Wrong if:** any accordion item titled just "Power", two identical
+    titles on one level, the count wrapping or clipping.
+- [ ] **Source-named titles elsewhere.** Added 2026-11-22.
+  - **Where:** Build tab and Overview of Flint (L1), a wizard (171793),
+    GeranHulmaster (L5–9), Erdan 11 (L1, L4, L7), Akagi 4 2 (L1),
+    Sylestine (L1), Hu Sheng-Ming Level 8 (L1).
+  - **Expect:** "Daily Power 1 (Mage)", "Daily Spell" with no
+    "(Spellbook)", "Daily Spell (Student of Sword Magic)", "Power Swap
+    (Novice Power)", "Utility Powers (Aspects of the Wild: Hunter)",
+    "Wilderness Knack", "Encounter Power 1/2 (Channel Divinity)", "At-Will
+    Power (Hybrid Bard)"/"(Hybrid Warlock)", "Encounter Power (Ordained
+    Priest)"; long Overview categories wrap inside their column.
+  - **Wrong if:** "Level N … Feature" inside a title, nested parentheses, a
+    title wrapping into its picks summary.
+- [ ] **Detail panes: granted powers and Grants line.** Added 2026-11-22.
+  - **Where:** Build tab, single-click Halfling, Skald, Cleric, Vampire,
+    Wizard; Soul Binder (L11+ arcane/divine/shadow); Reincarnate Champion
+    (L21+ primal); Wilden; theme Escaped Slave; feats Arcane Initiate and
+    Durable; class Monk; hybrid Binder.
+  - **Expect:** Second Chance after the Halfling card; Skald's Aura and Words
+    of Friendship after the Skald; Cleric's six (no Divine Mettle or Rebuke
+    Undead); Vampire's in folded Level sections; no benefits box on Wizard;
+    Bound Soul at level 11; The Champion Returned and ~42 racial powers at
+    level 30; no aspect cards on Wilden; "Grants: Bluff training" ending
+    Escaped Slave's body; "Grants: Implement Proficiency (Orb, Staff, Wand,
+    Tome)" on Arcane Initiate and none on Durable; Unarmed Combatant's
+    Grants line inside the Monk card; Hybrid Binder "Grants: Shield
+    Proficiency (Light)".
+  - **Wrong if:** a Grants line in the subheader, an empty benefits box, the
+    Reincarnate Champion pane overflowing sideways.
+- [ ] **Class-skill background benefits.** Added 2026-11-22.
+  - **Where:** the Skald save, Background Benefit "Add a class skill…";
+    sonya morecut (saved Diplomacy class skill).
+  - **Expect:** Bluff, Diplomacy, Insight disabled rows "Class skill —
+    Skald" (also on hover) with illegal options off and on; Thievery
+    normal; sonya's pick selected, clearable, no issue badge.
+- [ ] **Hybrid Sentinel Insight.** Added 2026-11-22.
+  - **Where:** a new Hybrid Sentinel + Hybrid Fighter, Skills.
+  - **Expect:** Insight offered.
+- [ ] **Tab view state.** Added 2026-11-22.
+  - **Where:** any level-5+ sample character.
+  - **Expect:** on Level 1 → Powers, open the at-will table, type "fire",
+    set a facet, sort by Level, scroll, inspect a non-picked row; go to
+    Inventory and back: all of it restored. Level 3's first visit arrives
+    folded and the first expansion scrolls to the pick; back to Level 1:
+    restored. A Diagnostics Review lands on its own choice. Build at Level
+    5, Retraining row 9, Build again: Level 5; Retraining still row 9.
+    Inventory, Loadout and Shop each keep their own inspected item, scroll
+    and page; Details and Overview keep folds and scroll; below 63rem the
+    window scroll is per tab; a reload resets everything.
+  - **Wrong if:** a revisited level arrives folded, one level's search shows
+    on another, a Review landing at the remembered scroll.
+
 ## Decisions
 
 Open judgement calls, not pass/fail checks. Look while you are on the

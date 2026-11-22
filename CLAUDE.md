@@ -311,7 +311,13 @@ build`), and is stored as normalized fields or IR in the pack; the app and
   `_Item Rules Text IR` (the mechanical part of an item description: a
   curse, an artifact's Concordance and moods, or its rules table;
   content-domain `item-rules-text.ts`; the printed card prints a curse, an
-  artifact points to its "Artifacts" Character Reference entry); bump the field's version
+  artifact points to its "Artifacts" Character Reference entry) and
+  `_Granted Benefits IR` (what an option's unconditional rules grant — skill
+  training, class skills, languages, proficiencies, vision, constant bonuses —
+  that no sentence or field of its card's text states, content-domain
+  `granted-benefits.ts`, linked like `_Power Mentions IR`; sheet-model
+  `grantedBenefitsText` prints it as every card type's last body line,
+  "Grants", D128); bump the field's version
   when its parse changes. `apps/content-tool/src/stored-ir-golden.test.ts`
   enforces it: it snapshots each kind's output for a synthetic fixture with
   its version, fails when output changes under an unchanged version, and
@@ -374,7 +380,7 @@ Hash routes (parsed/canonicalized in `routes.ts`, code-split per route):
 `tab=` build/overview/details/loadout/inventory/shop/retraining/diagnostics/house-rules, each slug the visible tab name; old `tab=equipment[&loadout=1]` canonicalizes to inventory/loadout, old `tab=rituals` to the Shop's learning categories (D114: rituals, formulas and practices are learned in the Shop and listed in the Inventory, `known-records-ui.tsx`);
 Diagnostics and House rules open from the status badges; Overview (D113,
 `BuildOverview.tsx` over `build-overview.ts`) is one table of every
-choice (Level, Category, Pick; the Category column holds the slot title) as the Build tab's folded items, from the
+choice (Level, Category, Pick; the Category column holds the slot title; a choice a feature, feat, item, racial trait or paragon path makes names its source, `sourcedChoiceTitle` in `builder-ui.ts`: "Daily Power (Master of Story and Song)", cleaned by `cleanSourceName` (no "Level N"/"Feature", no repeated usage phrase, no nested parentheses: "Daily Power 1 (Mage)"), while the level's, class's and race's own slots, including a spellbook a class feature grants, don't; a bare replacement reads "Power Swap") as the Build tab's folded items, from the
 editor's planning evaluation, regrouped by its sorted column: by level the
 full history, by category a band per category with what the character has now
 (Powers by level, usages intermixed; a retrain notes what
@@ -391,7 +397,13 @@ would cover the power cards' usage icons) and the
 toolbar Sections menu of sections
 (`SheetSectionsMenu.tsx`: hide/show and reorder) — D099, `?print=1` auto-opens the print
 dialog), `#/settings` (old `#/campaigns/join/…` invite links canonicalize to it). The interactive (non-print) View sheet is deferred to M6,
-so the builder tab and library sheet action link to `?preview=1`. Hash-route
+so the builder tab and library sheet action link to `?preview=1`. Each
+builder tab keeps its view state for the session (`view-state.tsx`: an
+in-memory store under nested `ViewStateScope`s per character, tab, Build
+level/section and table; `useViewState`/`useViewScroll`; never in the
+CharacterRecord, reset on reload): only a Build level tab's first visit
+arrives folded, a requested Review landing outranks remembered scroll, and
+Retraining keeps its own selected level, apart from the Build tab's. Hash-route
 changes move focus to the new main landmark. Each history entry records the
 in-app entry before it in `history.state` (`commitHashNavigation` on push,
 `recordRouteEntry` for browser-added entries; replaces and redirects keep the

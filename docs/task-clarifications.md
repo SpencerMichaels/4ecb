@@ -72,6 +72,12 @@ have committed.
    picks on arrival") appears to do this already. Verify it against the
    request on several levels and tabs (powers, feats, class features, a
    one-choice tab) and close any gap.
+   Amended 2026-11-22 (owner, commit `75c23478`): only the first visit in an
+   editing session (until reload) arrives folded. Every later visit to a
+   level/section tab restores where the player left it: open accordion item,
+   selected choice, each table's search, filters, sort, folded bands, page and
+   scroll, the inspected row, and the level page and detail scroll. An issue's
+   Review still lands on its own choice.
 2. **Pre-scroll to the pick.** After a tab loads, its tables start folded. The
    first time after loading the tab that a table with a pick is expanded, the
    table is pre-scrolled so the selected row is the top row under the sticky

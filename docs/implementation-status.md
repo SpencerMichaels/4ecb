@@ -1,5 +1,59 @@
 # Implementation status
 
+## Skald playtest fixes and tab view state (2026-11-22)
+
+A player's Skald build plus owner reports, fixed as one batch:
+
+- **Theme** (`883f7d37`): `color-scheme` comes from each CSS token block
+  (not an inline style), select options carry token colors, the inline
+  Campaign select inherits its frame's background: no white-on-white list
+  in dark theme. "System" follows the browser's `prefers-color-scheme`
+  (a dark browser theme on a light OS is dark, by design).
+- **Multi-pick completeness** (`82cf0453`): a level tab stays incomplete
+  until every slot of a grouped choice (skills, at-wills, feats,
+  languages) is filled (`presentedUnitChoices`); multi-pick tables show
+  "N of M chosen" (Backgrounds reads "of 6": 1 + 5 optional, owner kept).
+- **Granted powers in detail panes** (`f32d4464`, `5ea0207a`): race,
+  class and hybrid panes show powers their listed traits/features grant
+  (Halfling Second Chance, Skald's Aura); the stack follows grant chains of
+  any length (Soul Binder's Bound Soul, Reincarnate Champion's 42 racial
+  powers), excluding other classes' powers, choice-gated grants,
+  display-only names, a record's listed alternatives (Wilden's aspects stay
+  on Nature's Aspect) and monk movement techniques.
+- **Choice titles** (`27967e8c`, `a856152a`, `78661b75`): unlabeled power
+  selects are titled by their powers' shared usage ("Daily Power", 547 in
+  the pack); a choice a feature, feat, item, racial trait or paragon path
+  makes names its source ("Daily Power (Master of Story and Song)"),
+  cleaned of "Level N"/"Feature", repeated usage phrases and nested
+  parentheses; class/race/level slots and a class-granted spellbook stay
+  unsourced; a bare replacement reads "Power Swap". Sample saves: 32 kinds
+  of same-level title collision → 0.
+- **Skills already trained** (`9b10b893`): the Skills section lists skills
+  trained elsewhere as disabled rows naming the source ("Trained — Escaped
+  Slave"), sorted by name like legacy's SkillPage. Other editors keep their
+  "Show all" toggle (owner: Common stays behind it in language picks).
+- **Hybrid Sentinel Insight** (`f02b8873`): correction appends the hybrid's
+  category to Insight (`96-content-fixes.part`).
+- **Class-skill benefits already had** (D127, `cc0b1b9b`): `$$CLASS` adds
+  a class's `_ParentClass` (native `CategoryOpt.Build`); background "X
+  class skill" benefits for a skill the class, parent class, hybrid base or
+  another element's UniversalClassSkill already gives are disabled rows
+  ("Class skill — Skald"); saved ones load silently (the
+  `selected-redundant` issue is gone). Cache `evaluated-character-v131`.
+- **Granted benefits on option cards** (D128, `010a1bcc`): stored
+  `_Granted Benefits IR` v1; cards end with "Grants: …" for unconditional
+  rule grants their text doesn't state (65 records, e.g. Escaped Slave's
+  Bluff training, multiclass implement proficiencies).
+- **Tab view state** (`75c23478`): `view-state.tsx` keeps every builder
+  tab's search, filters, sort, bands, inspected row, open accordion item
+  and scroll per character/tab/level/table until reload; a Build level tab
+  folds only on its first visit; Review landings outrank it; Retraining
+  keeps its own level; Inventory and Loadout inspect separately.
+
+Needs a pack rebuild (`build-private-content.sh`) for the Insight correction
+and the Grants line. Visual checks: `docs/visual-review-checklist.md`
+Pass 28.
+
 ## Playtest fixes (2026-11-16)
 
 Eight owner playtest reports, fixed as one batch:
