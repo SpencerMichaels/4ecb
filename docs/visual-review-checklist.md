@@ -1961,6 +1961,19 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
   - **Wrong if:** a sourced choice above the level's own slot, two tables
     or "1"/"2" titles for one source's identical picks, the count wrapping
     at the drawer-sidebar width.
+- [ ] **Only-option choices (D129).** Added 2026-11-22.
+  - **Where:** a new level-1 Skald or Bard (Signs of Influence); a druid
+    with Beastwalker Circle at level 5; a Sentinel with Wolf Companion; a
+    character with a Background Benefit; keyboard and screen reader; 140%
+    zoom with the drawer open and closed; dark mode.
+  - **Expect:** "Signs of Influence · Optional · [Take]" as one line, its
+    card in the detail pane; Take checks it and opens the two required sign
+    choices, Take again clears both; Tab reaches name and Take, Space
+    toggles, announced "Take Signs of Influence", pressed/not pressed; the
+    druid daily a Take line; Sentinel "Wolf Companion · Only option",
+    read-only, no orange mark; Background Benefit still a table.
+  - **Wrong if:** a one-row table for those, anything chosen without the
+    player, the line overflowing or unreadable in dark mode.
 - [ ] **Settings section links.** Added 2026-11-22.
   - **Where:** the missing-pack notice's "Open Game content settings" (Build
     tab, sheet preview, the issue's Review); a campaign character missing

@@ -86,6 +86,14 @@ A player's Skald build plus owner reports, fixed as one batch:
   Revelation) are one group via `EvaluatedChoice.repeatsRuleOrdinal`
   (cache `evaluated-character-v132`), titled without "1"/"2".
 
+- **Only-option choices** (D129; `b876525f`, `3f123a3f`): a select whose
+  ID-only category fixes exactly `number` candidates is, when required,
+  filled at evaluation like a rule default (unsaved; Sentinel Wolf/Bear
+  Companion, Renegade Red Wizard; cache `evaluated-character-v133`), and,
+  when optional, one Build-tab line with a Take toggle storing an ordinary
+  pick (Signs of Influence, Beastwalker Circle, Assassin's Strike
+  (Hybrid)). State-dependent single options (Background Benefit) keep
+  their table.
 - **Aerenal Arcanist** (`40b5a82d`): correction moves CBLoader's level-16
   and level-22 Mage copies of the feat's spellbook selects off level 2
   (copy-paste error; EPG: one extra per utility level). A scan found no
