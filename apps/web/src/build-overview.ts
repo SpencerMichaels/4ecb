@@ -33,6 +33,7 @@ import {
   replacementPickNames,
   replacementPickSummary,
   selectedDefinitionId,
+  sourcedChoiceTitle,
   selectedOccurrence,
   type LegacyChoiceSection,
   type LevelChoicePresentation,
@@ -224,7 +225,8 @@ function retrainKind(
  * A lone power slot whose rule has no label (the Build tab heads it by its
  * powers' usage, "Utility Power") reads as its pick's card type instead
  * ("Encounter Utility power"), so the level's powers say which kind each
- * is; every other title is the Build tab's.
+ * is, keeping the source the Build tab names ("Encounter Utility power
+ * (Lolthtouched)"); every other title is the Build tab's.
  */
 function powerSlotTitle(
   title: string,
@@ -238,7 +240,9 @@ function powerSlotTitle(
     picked === undefined ? undefined : byId.get(picked.toLocaleLowerCase());
   if (entity?.type.trim().toLocaleLowerCase() !== "power") return title;
   const classification = classifyPowerEntity(entity);
-  return classification.feature ? title : classification.typeLabel;
+  return classification.feature
+    ? title
+    : sourcedChoiceTitle(unit[0]!, evaluation, byId, classification.typeLabel);
 }
 
 /** "+1 STR, +1 CHA" for a level's ability increases; undefined when none is
@@ -548,14 +552,17 @@ export function buildOverview(
   const held = heldContext(evaluation, build.effectiveLevel);
   const levels: BuildOverviewLevel[] = [];
   for (let level = 1; level <= build.effectiveLevel; level += 1) {
-    // Empty optional slots of one title read once ("Background — none
-    // chosen", not again for the background's own sub-choice).
+    // Empty optional slots of one kind read once ("Background — none
+    // chosen", not again for the background's own sub-choice, "Background
+    // Benefit"): by their titles before any source is named.
     const emptyOptional = new Set<string>();
     const rows = levelRows({ level, evaluation, byId, build, held }).filter(
       (row) => {
         if (row.picks !== undefined || row.status !== undefined) return true;
-        if (emptyOptional.has(row.title)) return false;
-        emptyOptional.add(row.title);
+        const root = evaluation.choices.find(({ id }) => id === row.key);
+        const kind = root === undefined ? row.title : choiceTitle(root);
+        if (emptyOptional.has(kind)) return false;
+        emptyOptional.add(kind);
         return true;
       },
     );

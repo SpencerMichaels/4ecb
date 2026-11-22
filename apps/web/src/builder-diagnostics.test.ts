@@ -381,7 +381,8 @@ describe("builder issue groups", () => {
       // Never the internal "Class Feature" or "Racial Trait" type.
       ["Level 1 Fighting Style", "Choose an option for Fighting Style."],
       ["Level 1 Dragon Breath", "Choose an ability score for Dragon Breath."],
-      ["Level 1 Language", "Choose a language for Linguist."],
+      // A feat's slot names the feat.
+      ["Level 1 Language (Linguist)", "Choose a language for Linguist."],
       ["Level 1 Feat", "Choose a feat."],
     ]);
   });

@@ -15,15 +15,13 @@ import {
 import {
   candidateReason,
   choiceCandidateEntities,
-  choiceTitle,
   choiceWording,
-  contextualChoiceName,
+  contextualChoiceTitle,
   isBuildPresetChoice,
   legacyChoiceSection,
   powerSwapPresentation,
   selectedCandidateDecision,
   selectedDefinitionId,
-  unlabeledPowerChoiceTitle,
   type DeityAlignmentConstraint,
   type LegacyChoiceSection,
 } from "./builder-ui";
@@ -158,14 +156,11 @@ function choiceLabel(
   );
   const swap = powerSwapPresentation(choice, evaluation, byId);
   // The Build tab's heading for the choice: its feature ("Fighting
-  // Style"), never an internal type ("Class Feature").
+  // Style"), never an internal type ("Class Feature"), and the source of
+  // a feature's slot ("Daily Power (Master of Story and Song)").
   const kind =
     swap === undefined
-      ? (contextualChoiceName(choice, evaluation, (reference) =>
-          byId.get(reference.trim().toLocaleLowerCase()),
-        ) ??
-        unlabeledPowerChoiceTitle(choice, evaluation, byId) ??
-        choiceTitle(choice))
+      ? contextualChoiceTitle(choice, evaluation, byId)
       : `${swap.kind} power swap`;
   return selectedName === undefined
     ? `Level ${choice.level} ${kind}`

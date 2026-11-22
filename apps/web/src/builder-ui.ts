@@ -2461,6 +2461,8 @@ export function presentationUnitTitle(
 ): string {
   const root = unit[0]!;
   if (unit === presentation.grouped.backgrounds) return "Background";
+  // One editor for every skill training slot, whatever grants each.
+  if (unit === presentation.grouped.skillTraining) return choiceTitle(root);
   if (presentation.repeatedGroupByChoiceId.has(root.id))
     return repeatedChoiceGroupTitle(unit, evaluation, byId);
   return contextualChoiceTitle(root, evaluation, byId);
@@ -2941,19 +2943,182 @@ export function replacementPickSummary(
   return names.from === undefined ? names.to : `${names.from} → ${names.to}`;
 }
 
+/**
+ * Providers whose choices are the character's own slots (the level's, the
+ * level-1 rules', the class's and race's), so their titles name no source.
+ */
+const UNSOURCED_PROVIDER_TYPES = new Set([
+  ...STRUCTURAL_PROVIDER_TYPES,
+  "class",
+  "race",
+]);
+
+/** Choice types that are one of a kind whatever makes them. */
+const UNSOURCED_CHOICE_TYPES = new Set(["race ability bonus"]);
+
+/**
+ * What heads a choice before its source is named: a power swap's wording,
+ * the feature an internal container type names (`named`), else the generic
+ * title (its usage for an unlabeled power slot, else `fallback`).
+ */
+function baseChoiceTitle(
+  choice: EvaluatedChoice,
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+  fallback: (choice: EvaluatedChoice) => string,
+): { readonly title: string; readonly named: boolean } {
+  const swap = powerSwapPresentation(choice, evaluation, byId)?.title;
+  if (swap !== undefined) return { title: swap, named: false };
+  const named = contextualChoiceName(choice, evaluation, (reference) =>
+    byId.get(reference.trim().toLocaleLowerCase()),
+  );
+  if (named !== undefined) return { title: named, named: true };
+  return {
+    title:
+      unlabeledPowerChoiceTitle(choice, evaluation, byId) ?? fallback(choice),
+    named: false,
+  };
+}
+
+/** The feature, feat, item, racial trait or paragon path that makes
+ *  `choice`, when it is not one of the character's own slots; `internal`
+ *  for a builder-mechanics element (Augment Powers, Background Benefit). */
+function choiceSource(
+  choice: EvaluatedChoice,
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+): { readonly name: string; readonly internal: boolean } | undefined {
+  if (UNSOURCED_CHOICE_TYPES.has(choice.type.trim().toLocaleLowerCase()))
+    return undefined;
+  const provider = evaluation.occurrences.find(
+    (occurrence) => occurrence.id === choice.providerOccurrenceId,
+  );
+  const entity =
+    provider === undefined
+      ? undefined
+      : byId.get(provider.definitionId.trim().toLocaleLowerCase());
+  const type = entity?.type.trim().toLocaleLowerCase();
+  return entity === undefined ||
+    type === undefined ||
+    UNSOURCED_PROVIDER_TYPES.has(type)
+    ? undefined
+    : { name: entity.name, internal: type === "internal" };
+}
+
+/** Whether `text` holds `phrase` as whole words (a plural too: "Level 1
+ *  Mage Daily Powers" holds "Daily Power"). */
+function holdsPhrase(text: string, phrase: string): boolean {
+  const escaped = phrase.trim().replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return (
+    escaped !== "" &&
+    new RegExp(`(?:^|\\W)${escaped}s?(?:$|\\W)`, "i").test(text)
+  );
+}
+
+/**
+ * The separate choices (one per rule select; a repeated group's slots are
+ * one) its provider makes at `choice`'s level under the same base title,
+ * `choice` included, in rule order: Channel Divinity's two "Encounter
+ * Power" selects. Just `[choice]` when it is the only one.
+ */
+function siblingChoices(
+  choice: EvaluatedChoice,
+  base: string,
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+  fallback: (choice: EvaluatedChoice) => string,
+): readonly EvaluatedChoice[] {
+  const level = choiceLevel(choice);
+  const byOrdinal = new Map<number, EvaluatedChoice>([
+    [choice.ruleOrdinal, choice],
+  ]);
+  for (const other of evaluation.choices) {
+    if (
+      other.providerOccurrenceId !== choice.providerOccurrenceId ||
+      byOrdinal.has(other.ruleOrdinal) ||
+      choiceLevel(other) !== level ||
+      isOptionalRetrainingChoice(other)
+    )
+      continue;
+    if (baseChoiceTitle(other, evaluation, byId, fallback).title === base)
+      byOrdinal.set(other.ruleOrdinal, other);
+  }
+  return [...byOrdinal.values()].sort((a, b) => a.ruleOrdinal - b.ruleOrdinal);
+}
+
+/**
+ * A generic title with its source named, so a feature's slot never reads
+ * like the level's own (D113 Build tab, owner rule 2026-11-21): "Daily
+ * Power (Master of Story and Song)". A source that already names the title
+ * heads it alone ("Bonus Feat", "Level 1 Hexblade Daily Power"), a title
+ * that names its source stays as it is, and the provider's separate
+ * same-titled selects are numbered ("Encounter Power 2 (Channel
+ * Divinity)"). `generic` replaces the generic title in the result (the
+ * Overview's card type) without changing how siblings are counted.
+ */
+export function sourcedChoiceTitle(
+  choice: EvaluatedChoice,
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+  generic?: string,
+): string {
+  return sourcedTitle(choice, evaluation, byId, choiceTitle, generic);
+}
+
+function sourcedTitle(
+  choice: EvaluatedChoice,
+  evaluation: EvaluatedCharacter,
+  byId: ReadonlyMap<string, ContentEntity>,
+  fallback: (choice: EvaluatedChoice) => string,
+  generic?: string,
+): string {
+  const base = baseChoiceTitle(choice, evaluation, byId, fallback);
+  const found = base.named
+    ? { name: base.title, internal: false }
+    : choiceSource(choice, evaluation, byId);
+  if (found === undefined) return generic ?? base.title;
+  const source = found.name;
+  const siblings = siblingChoices(
+    choice,
+    base.title,
+    evaluation,
+    byId,
+    fallback,
+  );
+  const position =
+    siblings.length < 2
+      ? undefined
+      : siblings.findIndex(
+          ({ ruleOrdinal }) => ruleOrdinal === choice.ruleOrdinal,
+        ) + 1;
+  if (base.named) {
+    if (position === undefined) return base.title;
+    // A feature's separate options read by what each asks for ("Damage
+    // Type (Dragon Breath)") when that tells them apart, else by number.
+    const asks = siblings.map(
+      (sibling) => choiceWording(sibling, evaluation, byId).name,
+    );
+    const own = asks[position - 1]!;
+    return new Set(asks).size === asks.length && !holdsPhrase(base.title, own)
+      ? `${own} (${base.title})`
+      : `${base.title} ${position}`;
+  }
+  const title = generic ?? base.title;
+  if (position !== undefined) return `${title} ${position} (${source})`;
+  if (holdsPhrase(title, source)) return title;
+  if (holdsPhrase(source, title)) return source;
+  // A builder-mechanics element is nothing the player picked: it only
+  // lends its name when that is the better title.
+  if (found.internal) return title;
+  return `${title} (${source})`;
+}
+
 export function contextualChoiceTitle(
   choice: EvaluatedChoice,
   evaluation: EvaluatedCharacter,
   byId: ReadonlyMap<string, ContentEntity>,
 ): string {
-  return (
-    powerSwapPresentation(choice, evaluation, byId)?.title ??
-    contextualChoiceName(choice, evaluation, (reference) =>
-      byId.get(reference.trim().toLocaleLowerCase()),
-    ) ??
-    unlabeledPowerChoiceTitle(choice, evaluation, byId) ??
-    choiceTitle(choice)
-  );
+  return sourcedTitle(choice, evaluation, byId, choiceTitle);
 }
 
 function timelineChoiceTitle(choice: EvaluatedChoice): string {
@@ -2971,14 +3136,7 @@ export function contextualTimelineChoiceTitle(
   evaluation: EvaluatedCharacter,
   byId: ReadonlyMap<string, ContentEntity>,
 ): string {
-  return (
-    powerSwapPresentation(choice, evaluation, byId)?.title ??
-    contextualChoiceName(choice, evaluation, (reference) =>
-      byId.get(reference.trim().toLocaleLowerCase()),
-    ) ??
-    unlabeledPowerChoiceTitle(choice, evaluation, byId) ??
-    timelineChoiceTitle(choice)
-  );
+  return sourcedTitle(choice, evaluation, byId, timelineChoiceTitle);
 }
 
 const powerGroupLabels: Readonly<Record<LegacyVisualTone, string>> = {
@@ -3052,17 +3210,24 @@ export function unlabeledPowerChoiceTitle(
 
 /**
  * A group of repeated power slots is headed by the usage its powers share
- * (`sharedPowerSlotTone`), else "Powers".
+ * (`sharedPowerSlotTone`), else "Powers"; another group by its slots'
+ * title. Either names the group's source (`sourcedChoiceTitle`).
  */
 export function repeatedChoiceGroupTitle(
   choices: readonly EvaluatedChoice[],
   evaluation: EvaluatedCharacter,
   byId: ReadonlyMap<string, ContentEntity>,
 ): string {
+  const first = choices[0]!;
   if (!choices.every((choice) => choice.type.trim().toLowerCase() === "power"))
-    return choiceTitle(choices[0]!);
+    return sourcedChoiceTitle(first, evaluation, byId);
   const tone = sharedPowerSlotTone(choices, evaluation, byId);
-  return tone === undefined ? "Powers" : powerGroupLabels[tone];
+  return sourcedChoiceTitle(
+    first,
+    evaluation,
+    byId,
+    tone === undefined ? "Powers" : powerGroupLabels[tone],
+  );
 }
 
 export function choiceSectionIcon(section: string): IconName {

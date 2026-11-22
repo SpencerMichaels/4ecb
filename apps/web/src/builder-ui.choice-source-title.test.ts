@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+
+import type { CharacterBuild } from "@4ecb/character-domain";
+import type { ContentEntity } from "@4ecb/content-domain";
+import type {
+  CandidateDecision,
+  EvaluatedCharacter,
+  EvaluatedChoice,
+} from "@4ecb/rules-engine";
+
+import { buildOverview } from "./build-overview";
+import {
+  contextualChoiceTitle,
+  contextualTimelineChoiceTitle,
+  presentationUnitTitle,
+  presentLevelChoices,
+  repeatedChoiceGroupTitle,
+} from "./builder-ui";
+
+// Owner rule (2026-11-21): a choice a feature, feat, item, racial trait or
+// paragon path makes names its source, so it never reads like the level's
+// own slot of the same kind.
+const entity = (
+  id: string,
+  name: string,
+  type: string,
+  specifics: Readonly<Record<string, string>> = {},
+): ContentEntity => ({
+  id,
+  name,
+  type,
+  source: "Public test fixture",
+  sources: ["Public test fixture"],
+  attributes: [],
+  categories: [],
+  specifics: Object.entries(specifics).map(([field, value], ordinal) => ({
+    name: field,
+    value,
+    extraAttributes: [],
+    ordinal,
+  })),
+  rules: [],
+  description: "",
+  extensions: [],
+  provenance: { sourceKey: "choice-source-title", sourceOrdinal: 0 },
+});
+
+const power = (id: string, name: string, usage: string) =>
+  entity(id, name, "Power", {
+    "Power Usage": usage,
+    "Power Type": "Attack",
+    "Action Type": "Standard Action",
+  });
+
+const providers = {
+  level: entity("LEVEL_7", "7", "Level"),
+  class: entity("CLASS_WIZARD", "Wizard", "Class"),
+  hybrid: entity("HYBRID_BARD", "Hybrid Bard", "Hybrid Class"),
+  feat: entity("FEAT_PARAGON", "Synthetic Paragon Multiclass", "Feat"),
+  bonusFeat: entity("TRAIT_BONUS_FEAT", "Bonus Feat", "Racial Trait"),
+  ritual: entity("FEATURE_RITUAL", "Ritual Casting", "Class Feature"),
+  channel: entity("FEATURE_CHANNEL", "Channel Divinity", "Class Feature"),
+  breath: entity("POWER_BREATH", "Dragon Breath", "Power"),
+  trait: entity("TRAIT_STANDARD", "Standard Racial Traits", "Racial Trait"),
+  augment: entity("INTERNAL_AUGMENT", "Augment Powers", "Internal"),
+  benefit: entity("INTERNAL_BENEFIT", "Background Benefit", "Internal"),
+  hunter: entity(
+    "FEATURE_ASPECTS",
+    "Aspects of the Wild (Hunter)",
+    "Class Feature",
+  ),
+};
+const encounters = [
+  power("POWER_E1", "Synthetic Strike", "Encounter"),
+  power("POWER_E2", "Synthetic Burst", "Encounter"),
+];
+const atWills = [
+  power("POWER_A1", "Synthetic Jab", "At-Will"),
+  power("POWER_A2", "Synthetic Feint", "At-Will"),
+];
+const breathOptions = [
+  entity("TRAIT_BREATH_STR", "Dragon Breath Strength", "Racial Trait"),
+  entity("TRAIT_BREATH_CON", "Dragon Breath Constitution", "Racial Trait"),
+  entity("TRAIT_BREATH_FIRE", "Fire Breath", "Racial Trait"),
+  entity("TRAIT_BREATH_COLD", "Cold Breath", "Racial Trait"),
+];
+const byId = new Map(
+  [
+    ...Object.values(providers),
+    ...encounters,
+    ...atWills,
+    ...breathOptions,
+  ].map((record) => [record.id.toLocaleLowerCase(), record] as const),
+);
+
+const candidate = (definitionId: string): CandidateDecision => ({
+  definitionId,
+  eligible: true,
+  sourceEntitled: true,
+  rulesLegal: true,
+  activeDefinition: false,
+  activeOccurrenceIds: [],
+  providerOccurrenceIds: [],
+  reasons: [],
+});
+
+const slot = (
+  id: string,
+  provider: keyof typeof providers,
+  type: string,
+  extra: Partial<EvaluatedChoice> = {},
+): EvaluatedChoice => ({
+  id,
+  level: 7,
+  providerOccurrenceId: provider,
+  ruleOrdinal: 0,
+  index: 0,
+  type,
+  optional: false,
+  candidates: [],
+  ...extra,
+});
+
+const encounterCandidates = encounters.map(({ id }) => candidate(id));
+const atWillCandidates = atWills.map(({ id }) => candidate(id));
+
+const choices = {
+  levelEncounter: slot("level-encounter", "level", "Power", {
+    name: "Power Encounter 7",
+    candidates: encounterCandidates,
+  }),
+  featEncounter: slot("feat-encounter", "feat", "Power", {
+    candidates: encounterCandidates,
+  }),
+  levelFeat: slot("level-feat", "level", "Feat"),
+  bonusFeat: slot("bonus-feat", "bonusFeat", "Feat"),
+  ritualFeat: slot("ritual-feat", "ritual", "Feat", {
+    name: "Ritual Casting Feat",
+  }),
+  classAtWills: [0, 1].map((index) =>
+    slot(`class-at-will-${index}`, "class", "Power", {
+      index,
+      candidates: atWillCandidates,
+    }),
+  ),
+  hybridAtWill: slot("hybrid-at-will", "hybrid", "Power", {
+    candidates: atWillCandidates,
+  }),
+  channel: [0, 1].map((ruleOrdinal) =>
+    slot(`channel-${ruleOrdinal}`, "channel", "Power", {
+      ruleOrdinal,
+      candidates: encounterCandidates,
+    }),
+  ),
+  breath: [
+    slot("breath-ability", "breath", "Racial Trait", {
+      candidates: breathOptions.slice(0, 2).map(({ id }) => candidate(id)),
+    }),
+    slot("breath-damage", "breath", "Racial Trait", {
+      ruleOrdinal: 1,
+      candidates: breathOptions.slice(2).map(({ id }) => candidate(id)),
+    }),
+  ],
+  raceBonus: slot("race-bonus", "trait", "Race Ability Bonus"),
+  augment: slot("augment", "augment", "Power", {
+    name: "Level 3 Augment At-Will",
+  }),
+  benefit: slot("benefit", "benefit", "Background Choice"),
+  hunter: [0, 1].map((index) =>
+    slot(`hunter-${index}`, "hunter", "Power", {
+      index,
+      candidates: atWillCandidates,
+    }),
+  ),
+};
+
+const allChoices = Object.values(choices).flat();
+const evaluation = {
+  level: 7,
+  choices: allChoices,
+  occurrences: [
+    ...Object.entries(providers).map(([id, record]) => ({
+      id,
+      definitionId: record.id,
+      acquiredLevel: 1,
+    })),
+    { id: "picked-strike", definitionId: encounters[0]!.id },
+  ],
+  replacedSelections: [],
+} as unknown as EvaluatedCharacter;
+
+const title = (choice: EvaluatedChoice) =>
+  contextualChoiceTitle(choice, evaluation, byId);
+
+describe("a choice's source in its title", () => {
+  it("names the feat beside the level's own slot of the same usage", () => {
+    expect(title(choices.levelEncounter)).toBe("Encounter Power");
+    expect(title(choices.featEncounter)).toBe(
+      "Encounter Power (Synthetic Paragon Multiclass)",
+    );
+    expect(
+      contextualTimelineChoiceTitle(choices.featEncounter, evaluation, byId),
+    ).toBe("Encounter Power (Synthetic Paragon Multiclass)");
+  });
+
+  it("leaves the class's and race's own slots unsourced", () => {
+    expect(
+      repeatedChoiceGroupTitle(choices.classAtWills, evaluation, byId),
+    ).toBe("At-Will Powers");
+    expect(title(choices.raceBonus)).toBe("Race Ability Bonus");
+    // A hybrid class is one of two, so it is named.
+    expect(title(choices.hybridAtWill)).toBe("At-Will Power (Hybrid Bard)");
+  });
+
+  it("heads by a source that names the title, never doubling it", () => {
+    expect(title(choices.levelFeat)).toBe("Feat");
+    expect(title(choices.bonusFeat)).toBe("Bonus Feat");
+    // A label that already names its source stays as it is.
+    expect(title(choices.ritualFeat)).toBe("Ritual Casting Feat");
+  });
+
+  it("numbers a feature's separate same-titled selects", () => {
+    expect(choices.channel.map(title)).toEqual([
+      "Encounter Power 1 (Channel Divinity)",
+      "Encounter Power 2 (Channel Divinity)",
+    ]);
+  });
+
+  it("tells a feature's separate options apart by what each asks for", () => {
+    expect(choices.breath.map(title)).toEqual([
+      "Ability Score (Dragon Breath)",
+      "Damage Type (Dragon Breath)",
+    ]);
+    // Without its candidates (the Overview's evaluation), by number.
+    const bare = {
+      ...evaluation,
+      choices: choices.breath.map((choice) => ({ ...choice, candidates: [] })),
+    } as EvaluatedCharacter;
+    expect(
+      bare.choices.map((choice) => contextualChoiceTitle(choice, bare, byId)),
+    ).toEqual(["Dragon Breath 1", "Dragon Breath 2"]);
+  });
+
+  it("lets a builder-mechanics element lend only a better name", () => {
+    expect(title(choices.augment)).toBe("Level 3 Augment At-Will");
+    expect(title(choices.benefit)).toBe("Background Benefit");
+  });
+
+  it("names a repeated group's source after its plural usage", () => {
+    // A source whose name has parentheses of its own nests them.
+    expect(repeatedChoiceGroupTitle(choices.hunter, evaluation, byId)).toBe(
+      "At-Will Powers (Aspects of the Wild (Hunter))",
+    );
+    const presentation = presentLevelChoices(allChoices);
+    expect(
+      presentationUnitTitle(choices.hunter, presentation, evaluation, byId),
+    ).toBe("At-Will Powers (Aspects of the Wild (Hunter))");
+  });
+
+  it("keeps the source on the Overview's card-type category", () => {
+    const picked = {
+      ...choices.featEncounter,
+      selectedOccurrenceId: "picked-strike",
+      candidates: [],
+    };
+    const overviewEvaluation = {
+      ...evaluation,
+      choices: [picked],
+    } as EvaluatedCharacter;
+    const build = {
+      effectiveLevel: 7,
+      baseAbilities: {},
+      levels: [],
+      grabbag: [],
+      alternates: [],
+    } as unknown as CharacterBuild;
+    const level = buildOverview(overviewEvaluation, build, byId).find(
+      (entry) => entry.level === 7,
+    )!;
+    expect(
+      level.groups.flatMap((group) => group.rows.map((row) => row.title)),
+    ).toEqual(["Encounter power (Synthetic Paragon Multiclass)"]);
+  });
+});

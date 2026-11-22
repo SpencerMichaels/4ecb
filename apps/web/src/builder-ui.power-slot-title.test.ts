@@ -95,8 +95,12 @@ const featureChoice: EvaluatedChoice = {
   ],
 };
 
+const level = entity("LEVEL_1", "1", "Level");
+byId.set(level.id.toLocaleLowerCase(), level);
+
 const evaluation = {
   occurrences: [
+    { id: "level", definitionId: level.id, acquiredLevel: 1 },
     {
       id: "feature",
       definitionId: feature.id,
@@ -105,6 +109,7 @@ const evaluation = {
     },
     { id: "picked", definitionId: dailies[0]!.id, acquiredLevel: 1 },
   ],
+  choices: [],
   replacedSelections: [],
 } as unknown as EvaluatedCharacter;
 
@@ -113,16 +118,23 @@ describe("an unlabeled power slot's title", () => {
     expect(unlabeledPowerChoiceTitle(featureChoice, evaluation, byId)).toBe(
       "Daily Power",
     );
+    // Named by its source, so it never reads like the level's own slot.
     expect(contextualChoiceTitle(featureChoice, evaluation, byId)).toBe(
-      "Daily Power",
+      "Daily Power (Master of Story and Song)",
     );
     expect(contextualTimelineChoiceTitle(featureChoice, evaluation, byId)).toBe(
-      "Daily Power",
+      "Daily Power (Master of Story and Song)",
     );
-    // The level's own labelled slot reads the same.
+    // The level's own labelled slot reads the usage alone.
     expect(
       contextualChoiceTitle(
-        { ...featureChoice, name: "Power Daily 1", candidates: [] },
+        {
+          ...featureChoice,
+          id: "level-daily",
+          providerOccurrenceId: "level",
+          name: "Power Daily 1",
+          candidates: [],
+        },
         evaluation,
         byId,
       ),
@@ -143,7 +155,9 @@ describe("an unlabeled power slot's title", () => {
       selectedOccurrenceId: "picked",
       candidates: [],
     };
-    expect(contextualChoiceTitle(picked, evaluation, byId)).toBe("Daily Power");
+    expect(contextualChoiceTitle(picked, evaluation, byId)).toBe(
+      "Daily Power (Master of Story and Song)",
+    );
   });
 
   it("stays Power when the offered powers' usages differ", () => {
@@ -152,7 +166,9 @@ describe("an unlabeled power slot's title", () => {
       candidates: [candidate(dailies[0]!.id), candidate(atWill.id)],
     };
     expect(unlabeledPowerChoiceTitle(mixed, evaluation, byId)).toBeUndefined();
-    expect(contextualChoiceTitle(mixed, evaluation, byId)).toBe("Power");
+    expect(contextualChoiceTitle(mixed, evaluation, byId)).toBe(
+      "Power (Master of Story and Song)",
+    );
   });
 
   it("leaves labelled, spellbook and other slots to their own titles", () => {
@@ -183,6 +199,6 @@ describe("an unlabeled power slot's title", () => {
     const second = { ...featureChoice, id: "second", index: 1 };
     expect(
       repeatedChoiceGroupTitle([featureChoice, second], evaluation, byId),
-    ).toBe("Daily Powers");
+    ).toBe("Daily Powers (Master of Story and Song)");
   });
 });

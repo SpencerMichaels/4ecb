@@ -44,7 +44,6 @@ import {
   selectedOccurrence,
   retrainingCategory,
   unavailablePresentation,
-  unlabeledPowerChoiceTitle,
   unresolveEvaluatedChoiceCommand,
   type ChoiceSelectionTableKind,
 } from "./builder-ui";
@@ -1184,8 +1183,7 @@ export function ChoiceFlowSection({
             ) ??
               (choices.length > 1 && selectedRootEntity !== undefined
                 ? selectedRootEntity.name
-                : (unlabeledPowerChoiceTitle(root, evaluation, byId) ??
-                  choiceTitle(root)))}
+                : contextualChoiceTitle(root, evaluation, byId))}
           </h4>
         </div>
         {houseRule ? (
@@ -1785,9 +1783,9 @@ function RepeatedCandidateTableEditor({
       byId={byId}
       disabled={false}
       selectionLimit={choices.length}
+      chosenCount={occupiedChoiceIds.size}
       selectedOnlyToggle={kind === "background"}
       showIllegal={showAll}
-      chosenCount={occupiedChoiceIds.size}
       onExpandGroup={setExpandedGroupKey}
       onInspect={(candidate) => {
         const entity = byId.get(candidate.definitionId.toLocaleLowerCase());
