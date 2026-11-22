@@ -50,6 +50,13 @@ A player's Skald build plus owner reports, fixed as one batch:
   folds only on its first visit; Review landings outrank it; Retraining
   keeps its own level; Inventory and Loadout inspect separately.
 
+- **Inactive feature riders in builder cards** (`9b71185c`): power lines
+  keyed to an unchosen sibling of a resolved class-feature choice (Bardic
+  Virtue, Eldritch Pact, Rogue Tactics… ~790 lines in the pack) are marked
+  in sheet-model; print still drops them, builder panel cards show them
+  muted and struck through ("Needs Virtue of Valor"); an open choice marks
+  nothing, as in print.
+
 Needs a pack rebuild (`build-private-content.sh`) for the Insight correction
 and the Grants line. Visual checks: `docs/visual-review-checklist.md`
 Pass 28.

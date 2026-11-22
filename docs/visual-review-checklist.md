@@ -1917,6 +1917,16 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
     window scroll is per tab; a reload resets everything.
   - **Wrong if:** a revisited level arrives folded, one level's search shows
     on another, a Review landing at the remembered scroll.
+- [ ] **Inactive feature riders.** Added 2026-11-22.
+  - **Where:** Lily (Virtue of Cunning), a bard power with Virtue lines in
+    the Build tab (owned and a candidate), Retraining, and `?preview=1`; a
+    warlock or rogue's later-level candidate powers; a new level-1 bard with
+    no Virtue chosen.
+  - **Expect:** other Virtues' lines greyed and struck along every wrapped
+    line, hover "Needs Virtue of Valor", the Cunning line normal; print
+    omits them; with no Virtue chosen every line is normal in both.
+  - **Wrong if:** unreadable grey on the dark card paper, a struck active
+    line, or struck lines in print.
 
 ## Decisions
 
