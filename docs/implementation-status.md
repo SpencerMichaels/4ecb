@@ -76,8 +76,8 @@ A player's Skald build plus owner reports, fixed as one batch:
 
 - **Choice order** (`3518ead5`): every Build-tab section and the
   Overview's level rows list the level's own slots first, then sourced
-  choices by type and granting element (`isSourcedChoice`; hybrid-class
-  slots count as own). 26 of 583 sample levels change (Skald: Daily Power,
+  choices by type and granting element (`isSourcedChoice`; a hybrid's
+  choices are grouped by class, `817f93ad`). 24 of 583 sample levels change (Skald: Daily Power,
   then Daily Power (Master of Story and Song)).
 - **Repeated choices in one table** (`ad26cfa3`, `7d326d84`): option-table
   groups (languages, Hybrid Class; Pathfinder's Bonus Languages, a deva's

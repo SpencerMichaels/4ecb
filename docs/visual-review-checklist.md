@@ -1954,7 +1954,7 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
   - **Expect:** Skald: At-Will Powers, Encounter Power, Daily Power, Daily
     Power (Master of Story and Song), At-Will Powers open; Channel
     Divinity's powers last; Paragon Path before Ambitious Effort; hybrid
-    at-wills first; Flint one "Encounter/Daily/Utility Powers (Mage)"
+    at-wills first, DV Class: Swordmage Aegis (Hybrid), Hybrid Warlock, Eldritch Pact (Hybrid), Sylestine: Hybrid Bard, Hybrid Warlock, Eldritch Pact (Hybrid), then the theme's Fey Beast Tamer; Flint one "Encounter/Daily/Utility Powers (Mage)"
     table per level, "2 of 2 chosen", unchecking one turns it orange;
     deva languages and Hybrid Class one table each; Bonus Languages one
     banded language table "0 of N chosen", orange until all are picked.
