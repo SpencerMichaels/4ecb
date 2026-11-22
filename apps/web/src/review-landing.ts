@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+
+import { suppressViewScrollRestores } from "./view-state";
 
 /**
  * Where an issue's Review lands: the element that shows the choice needing
@@ -127,6 +129,12 @@ export function useReviewLanding(
       : `${request.request}:${request.elementIds.join(" ")}`;
   const current = useRef(request);
   current.current = request;
+  // A requested landing outranks the tab's remembered scroll (view-state).
+  const requested = landing !== undefined;
+  useLayoutEffect(() => {
+    if (!requested) return;
+    return suppressViewScrollRestores();
+  }, [requested]);
   useEffect(() => {
     const active = current.current;
     if (key === undefined || active === undefined) return;

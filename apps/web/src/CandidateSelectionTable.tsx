@@ -6,7 +6,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
 } from "react";
 
@@ -59,6 +58,7 @@ import { useCandidateFavorites } from "./candidate-favorites";
 import { EntityCardLeadingIcon } from "./EntityCard";
 import { Icon } from "./Icon";
 import { UnavailableLabel } from "./UnavailableLabel";
+import { useViewScroll, useViewState } from "./view-state";
 import { entityVisualTone, visualToneClass } from "./visual-language";
 
 export type InspectedOption = {
@@ -71,6 +71,21 @@ export type InspectedOption = {
 
 export const InitializeCandidateInspectionContext = createContext<
   ((option: InspectedOption | undefined) => void) | undefined
+>(undefined);
+
+/**
+ * The option the player last inspected in a CandidateInspectionScope on an
+ * earlier visit (view-state.tsx), still waiting for the table that lists it:
+ * that table re-inspects its own fresh candidate, so the pane shows current
+ * legality.
+ */
+export interface RememberedInspection {
+  readonly definitionId: string;
+  readonly refresh: (option: InspectedOption) => void;
+}
+
+export const RememberedInspectionContext = createContext<
+  RememberedInspection | undefined
 >(undefined);
 
 const candidateReferenceIndexes = new WeakMap<
@@ -380,6 +395,7 @@ export function CandidateSelectionTable({
   onToggle,
   onToggleShowIllegal,
   evaluation,
+  viewStateKey,
 }: {
   readonly kind: ChoiceSelectionTableKind;
   readonly candidates: readonly CandidateDecision[];
@@ -407,16 +423,32 @@ export function CandidateSelectionTable({
   readonly onToggleShowIllegal?: () => void;
   /** The character, so power rows can show the ability it would attack with. */
   readonly evaluation?: EvaluatedCharacter;
+  /** Names this table among its view-state scope's tables (the choice it
+   *  belongs to), so a builder tab shown again restores its search,
+   *  filters, sort, folded bands, page and scroll (view-state.tsx). */
+  readonly viewStateKey?: string;
 }) {
   const initializeInspection = useContext(InitializeCandidateInspectionContext);
-  const [filter, setFilter] = useState("");
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [selectedOnly, setSelectedOnly] = useState(false);
+  const rememberedInspection = useContext(RememberedInspectionContext);
+  const viewKey = (name: string) =>
+    `table:${viewStateKey ?? "candidates"}:${kind}.${name}`;
+  const [filter, setFilter] = useViewState(viewKey("filter"), "");
+  const [favoritesOnly, setFavoritesOnly] = useViewState(
+    viewKey("favorites-only"),
+    false,
+  );
+  const [selectedOnly, setSelectedOnly] = useViewState(
+    viewKey("selected-only"),
+    false,
+  );
   const facets = kind === "power" ? POWER_FACETS : [];
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [facetValues, setFacetValues] = useState<
+  const [filtersOpen, setFiltersOpen] = useViewState(
+    viewKey("filters-open"),
+    false,
+  );
+  const [facetValues, setFacetValues] = useViewState<
     Readonly<Record<string, string>>
-  >({});
+  >(viewKey("facets"), {});
   // A range facet stores its bounds under "<id>:min" and "<id>:max".
   const facetBound = (facet: CandidateFacet, bound: "min" | "max") =>
     facetValues[`${facet.id}:${bound}`] ?? "";
@@ -429,28 +461,44 @@ export function CandidateSelectionTable({
     setFacetValues((current) => ({ ...current, [key]: value }));
     setRequestedPage(0);
   };
-  // Undefined only for the first render, which opens on the page containing
-  // the initially selected row.
-  const [requestedPage, setRequestedPage] = useState<number>();
-  const [sort, setSort] = useState<{
+  // Undefined only for the first visit's first render, which opens on the
+  // page containing the initially selected row.
+  const [requestedPage, setRequestedPage] = useViewState<number | undefined>(
+    viewKey("page"),
+    undefined,
+  );
+  const [sort, setSort] = useViewState<{
     readonly column: CandidateSortColumn;
     readonly direction: CandidateSortDirection;
-  }>(() => defaultCandidateSortFor(kind));
-  useEffect(
-    () => setSort(defaultCandidateSortFor(kind)),
-    [kind, nameColumnLabel],
-  );
-  const [typeExpansion, setTypeExpansion] = useState<
+  }>(viewKey("sort"), () => defaultCandidateSortFor(kind));
+  // A relabelled table starts from its default sort (a remount keeps the
+  // remembered one; a different kind is a different memory).
+  const sortedFor = useRef({ kind, nameColumnLabel });
+  useEffect(() => {
+    if (
+      sortedFor.current.kind === kind &&
+      sortedFor.current.nameColumnLabel === nameColumnLabel
+    )
+      return;
+    sortedFor.current = { kind, nameColumnLabel };
+    setSort(defaultCandidateSortFor(kind));
+  }, [kind, nameColumnLabel, setSort]);
+  const [typeExpansion, setTypeExpansion] = useViewState<
     ReadonlyMap<string, boolean>
-  >(new Map());
+  >(viewKey("bands"), () => new Map());
   const tableScrollRef = useRef<HTMLDivElement>(null);
+  // A later visit returns to where the player left the table, instead of
+  // pre-scrolling to its pick (only the first visit does).
+  const rememberedScrollTop = useViewScroll(tableScrollRef, viewKey("scroll"));
+  const returningVisit =
+    rememberedScrollTop !== undefined || requestedPage !== undefined;
   const filterInputRef = useRef<HTMLInputElement>(null);
   const tableContentRef = useRef<HTMLTableElement>(null);
   const initialSelectedIdRef = useRef(firstSelectedCandidateId(selectedIds));
   const initialSelectedRowRef = useRef<HTMLTableRowElement>(null);
   const initializedRef = useRef(false);
   // Set once the opening pre-scroll has happened (or had nothing to do).
-  const initialScrollSettledRef = useRef(false);
+  const initialScrollSettledRef = useRef(returningVisit);
   const favoriteIds = useCandidateFavorites();
   const normalizedFilter = filter.trim().toLocaleLowerCase();
   const entityFor = (candidate: CandidateDecision) =>
@@ -586,6 +634,21 @@ export function CandidateSelectionTable({
           },
     );
   }, [byId, candidates, initializeInspection]);
+  // A row the player inspected on an earlier visit is inspected again, by
+  // the table that lists it, once it does (off the Build tab a table lists
+  // only its picks; the full list follows).
+  useLayoutEffect(() => {
+    if (rememberedInspection === undefined) return;
+    const candidate = candidates.find(
+      ({ definitionId }) => definitionId === rememberedInspection.definitionId,
+    );
+    const entity =
+      candidate === undefined
+        ? undefined
+        : byId.get(candidate.definitionId.toLocaleLowerCase());
+    if (candidate !== undefined && entity !== undefined)
+      rememberedInspection.refresh({ candidate, entity, favoritable: true });
+  }, [byId, candidates, rememberedInspection]);
   const sortValue = (
     candidate: CandidateDecision,
     column: CandidateSortColumn,

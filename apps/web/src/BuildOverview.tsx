@@ -14,6 +14,7 @@ import {
 import { NO_PICKS_LABEL } from "./builder-ui";
 import { ChoiceStatusIcon } from "./ChoiceAccordionItem";
 import { Icon } from "./Icon";
+import { useViewState } from "./view-state";
 
 const COLUMN_COUNT = 4;
 
@@ -105,7 +106,10 @@ export function BuildOverview({
   const [sort, setSort] = useState<BuildOverviewSort>(() =>
     readBuildOverviewSort(),
   );
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+  // The sort is a remembered preference; folded bands are this tab's view
+  // (view-state), kept while the editor is open.
+  const [collapsed, setCollapsed] = useViewState<ReadonlySet<string>>(
+    "collapsed-bands",
     () => new Set(),
   );
   const bands = useMemo(

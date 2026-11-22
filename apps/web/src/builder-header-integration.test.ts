@@ -220,11 +220,16 @@ describe("one table or none at a time", () => {
     expect(source).toContain(
       "setSelectedChoiceId(arrivalChoiceId(destinationChoices));",
     );
-    // Leaving a tab by any route forgets the item the user opened there.
+    // Only the first visit to a level tab arrives folded: a later visit, by
+    // any route, reopens what was open when the player left (remembered per
+    // level tab for the editing session, view-state), unless a Review is
+    // landing on its own choice.
     expect(source).toContain(
-      "accordionOverrideForTab(current, arrivedTabKey),",
+      "arrivalAccordionOverride(current, arrivedTabKey, remembered),",
     );
-    expect(source).toContain("}, [arrivedTabKey]);");
+    expect(source).toContain("buildLanding === undefined");
+    expect(source).toContain("levelTabVisits.get(arrivedTabKey)");
+    expect(source).toContain("<LevelTabViewMemory");
   });
 
   it("makes starting presets an accordion item that starts closed", () => {
@@ -268,5 +273,79 @@ describe("Details campaign select (D116)", () => {
     expect(source).toContain("target={campaignChange}");
     // Cancel closes the dialog; the select keeps the character's campaign.
     expect(source).toContain("onClose={() => setCampaignChange(undefined)}");
+  });
+});
+
+describe("builder tabs keep their view (view-state)", () => {
+  it("gives Retraining its own level, apart from the Build tab's", () => {
+    const retraining = source.slice(
+      source.indexOf("<RetrainingWorkspace"),
+      source.indexOf("onRequestDetails={setExpandedReplacementChoiceId}"),
+    );
+    // A Retraining row selects Retraining's level only.
+    expect(retraining).toContain(
+      "selectedLevel={retrainingLevel ?? selectedLevel}",
+    );
+    expect(retraining).toContain("setRetrainingLevel(level);");
+    expect(retraining).not.toContain("setSelectedLevel(");
+    // Its route and its Review set its level, not the Build tab's.
+    expect(source).toContain(
+      "if (navigation.level !== undefined) setRetrainingLevel(navigation.level);",
+    );
+    expect(source).toContain(
+      "if (isOptionalRetrainingChoice(choice)) {\n      setRetrainingLevel(choice.level);",
+    );
+    // Each tab button returns to its own tab's level.
+    expect(source).toContain(
+      'workspace: "retraining",\n                      level: retrainingLevel ?? selectedLevel,',
+    );
+    expect(source).toContain(
+      'workspace: "build",\n                      level: selectedLevel,',
+    );
+    // Retraining's candidate lists are requested at its own level.
+    expect(source).toContain("selectedLevel: detailLevel,");
+  });
+
+  it("scopes every tab's view per character and tab", () => {
+    expect(source).toContain("const viewScope = `character:${characterId}`;");
+    for (const tab of ["overview", "retraining"])
+      expect(source).toContain(
+        `<ViewStateScope name={\`\${viewScope}/tab:${tab}\`}>`,
+      );
+    expect(source).toContain(
+      'viewStateScope={`${viewScope}/tab:build/level:${selectedLevel}/section:${activeLevelSection ?? "empty"}`}',
+    );
+    expect(source).toContain("viewStateScope={`${viewScope}/tab:details`}");
+    // Inventory, Loadout and Shop are tabs of their own.
+    expect(source).toContain(
+      'name={`${viewScope}/tab:${workspaceTab === "shop" ? "shop" : viewTab}`}',
+    );
+    // Page scroll per tab on narrow windows; each tab's own scroller.
+    expect(source).toContain(
+      "useViewScroll(WINDOW_SCROLL, `scroll.window:${viewTab}`, viewScope);",
+    );
+    for (const tab of ["overview", "details", "diagnostics", "house-rules"])
+      expect(source).toMatch(
+        new RegExp(`"scroll\\.tab",\\s*\`\\$\\{viewScope\\}/tab:${tab}\``),
+      );
+    expect(source).toContain(
+      'memoryKey={`inspected:${openAccordionKey ?? "none"}`}',
+    );
+    for (const ref of [
+      "ref={overviewScroll}",
+      "ref={detailsScroll}",
+      "ref={diagnosticsScroll}",
+      "ref={houseRulesScroll}",
+      "ref={buildDetailPane}",
+    ])
+      expect(source).toContain(ref);
+  });
+
+  it("lets a requested Review landing outrank remembered scroll", () => {
+    const landing = readFileSync(
+      new URL("./review-landing.ts", import.meta.url),
+      "utf8",
+    );
+    expect(landing).toContain("return suppressViewScrollRestores();");
   });
 });

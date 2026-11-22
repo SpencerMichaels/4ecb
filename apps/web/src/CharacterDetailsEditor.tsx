@@ -17,6 +17,7 @@ import { CharacterCampaignField } from "./CharacterCampaignField";
 import { type InspectedOption } from "./CandidateSelectionTable";
 import { ChoiceEditor } from "./ChoiceEditors";
 import { Icon } from "./Icon";
+import { useViewState } from "./view-state";
 
 /** The element holding a Details choice, where its issue's Review lands. */
 export function detailChoiceElementId(choiceId: string): string {
@@ -173,6 +174,7 @@ export function CharacterDetailsEditor({
   campaignDisabledReason,
   onChooseCampaign = () => undefined,
   onDispatch,
+  viewStateScope,
 }: {
   readonly active: boolean;
   /** Whether `evaluation` lists every option (not only the picks), so the
@@ -202,13 +204,19 @@ export function CharacterDetailsEditor({
   /** The choice an issue's Review leads to; `request` changes per ask. */
   readonly review?: { readonly choiceId: string; readonly request: number };
   readonly onDispatch: (command: CharacterCommand) => void;
+  /** The editor's Details view-state scope: the open note, unfolded tables,
+   *  inspected option and each table's view are kept between visits. */
+  readonly viewStateScope?: string;
 }) {
   const [inspectedOption, setInspectedOption] = useState<InspectedOption>();
-  const [activeNote, setActiveNote] = useState(0);
+  const [activeNote, setActiveNote] = useViewState("note", 0, viewStateScope);
   // Table choices (Deity) start collapsed to their current pick, so the
-  // table doesn't crowd out the rest of the page.
-  const [expandedTables, setExpandedTables] = useState<ReadonlySet<string>>(
-    new Set(),
+  // table doesn't crowd out the rest of the page; the first visit only
+  // (view-state).
+  const [expandedTables, setExpandedTables] = useViewState<ReadonlySet<string>>(
+    "expanded-tables",
+    () => new Set(),
+    viewStateScope,
   );
   // A Review opens the choice's table if it is folded, then lands on it.
   const [landing, setLanding] = useState<ReviewLanding>();
@@ -339,6 +347,7 @@ export function CharacterDetailsEditor({
         <CandidateInspectionScope
           key={active ? "open" : "closed"}
           onInspect={setInspectedOption}
+          {...(viewStateScope === undefined ? {} : { viewStateScope })}
         >
           <div className="character-details-form">
             <section className="character-detail-group">

@@ -5,7 +5,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type RefObject,
+  type SetStateAction,
 } from "react";
 
 import {
@@ -70,7 +73,8 @@ import {
 
 import {
   abilityScoreAdjustment,
-  accordionOverrideForTab,
+  arrivalAccordionOverride,
+  type LevelTabVisit,
   arrivalChoiceId,
   characterHeaderSubtitle,
   MAX_CHARACTER_LEVEL,
@@ -137,6 +141,12 @@ import { LoadingPane, LoadingScreen } from "./LoadingScreen";
 import { loadingStepDetail, useLoadingProgress } from "./use-loading-progress";
 import { useFittedTableHeight } from "./use-fitted-table-height";
 import { useReviewLanding, type ReviewLanding } from "./review-landing";
+import {
+  useViewScroll,
+  useViewState,
+  ViewStateScope,
+  WINDOW_SCROLL,
+} from "./view-state";
 import { ContentUpdateDialog } from "./ContentUpdateDialog";
 import { loadCharacter, persistCharacterDraft } from "./character-drafts";
 import { needsContentUpdate } from "./content-update";
@@ -457,6 +467,42 @@ export function CharacterEditorPage({
   const transaction = useRef<CharacterTransaction | undefined>(undefined);
   // Level tab tables fill the window; the Next button is gone.
   const levelChoicePage = useRef<HTMLDivElement>(null);
+  const buildDetailPane = useRef<HTMLDivElement>(null);
+  // Each builder tab keeps its view state (view-state.tsx) for this
+  // character while the app is open: searches, filters, sorts, folds,
+  // inspected rows and scroll positions.
+  const viewScope = `character:${characterId}`;
+  // Retraining's selected level is its own: picking a row there doesn't
+  // move the Build tab's level, nor the reverse. Its first visit starts on
+  // the Build tab's level.
+  const [retrainingLevel, setRetrainingLevel] = useViewState<
+    number | undefined
+  >(
+    "retraining.level",
+    () =>
+      navigation.workspace === "retraining" ? navigation.level : undefined,
+    viewScope,
+  );
+  const viewTab =
+    navigation.workspace === "equipment"
+      ? navigation.loadout === true
+        ? "loadout"
+        : "inventory"
+      : navigation.workspace;
+  // Narrow windows scroll the page itself: remember it per tab.
+  useViewScroll(WINDOW_SCROLL, `scroll.window:${viewTab}`, viewScope);
+  const overviewScroll = useRef<HTMLDivElement>(null);
+  const detailsScroll = useRef<HTMLDivElement>(null);
+  const diagnosticsScroll = useRef<HTMLElement>(null);
+  const houseRulesScroll = useRef<HTMLElement>(null);
+  useViewScroll(overviewScroll, "scroll.tab", `${viewScope}/tab:overview`);
+  useViewScroll(detailsScroll, "scroll.tab", `${viewScope}/tab:details`);
+  useViewScroll(
+    diagnosticsScroll,
+    "scroll.tab",
+    `${viewScope}/tab:diagnostics`,
+  );
+  useViewScroll(houseRulesScroll, "scroll.tab", `${viewScope}/tab:house-rules`);
   useFittedTableHeight(levelChoicePage);
   const saveQueue = useRef<
     OptimisticBuildSaveQueue<CharacterRecord> | undefined
@@ -644,8 +690,8 @@ export function CharacterEditorPage({
   useEffect(() => {
     if (navigation.workspace !== "retraining" || character === undefined)
       return;
-    if (navigation.level !== undefined) setSelectedLevel(navigation.level);
-  }, [character, navigation]);
+    if (navigation.level !== undefined) setRetrainingLevel(navigation.level);
+  }, [character, navigation, setRetrainingLevel]);
 
   useEffect(() => {
     if (navigation.workspace !== "build" || character === undefined) return;
@@ -700,6 +746,12 @@ export function CharacterEditorPage({
   )
     evaluationBuildRef.current = build;
   const evaluationBuild = evaluationBuildRef.current;
+  // The level whose full candidate lists the shown tab needs: Retraining's
+  // own selected level there, else the Build tab's.
+  const detailLevel =
+    workspaceTab === "retraining"
+      ? (retrainingLevel ?? selectedLevel)
+      : selectedLevel;
   const planningHorizon =
     build === undefined
       ? selectedLevel
@@ -825,7 +877,7 @@ export function CharacterEditorPage({
     const plan = builderEvaluationPlan({
       workspace: workspaceTab,
       currentLevel: evaluationBuild.effectiveLevel,
-      selectedLevel,
+      selectedLevel: detailLevel,
       planningHorizon,
       characterDetailLevels: characterDetailLevelKey
         .split(",")
@@ -938,7 +990,7 @@ export function CharacterEditorPage({
     packId,
     planningHorizon,
     readyPackId,
-    selectedLevel,
+    detailLevel,
     workspaceTab,
   ]);
 
@@ -1217,15 +1269,27 @@ export function CharacterEditorPage({
     if (selectedChoiceOnTab) return;
     setSelectedChoiceId(activeSectionArrivalId);
   }, [activeSectionArrivalId, selectedChoiceOnTab]);
-  // An accordion item the user opened stays open only for that tab visit:
-  // leaving the tab by any route (level picker, current-level change, browser
-  // history) drops it, so coming back arrives folded again.
+  // Only the first visit to a level tab in this editing session arrives
+  // folded (its first unresolved slot open); a later visit, by any route,
+  // reopens what was open when the player left and selects the same choice.
+  // A Review's landing outranks the memory: it opens its own choice.
   const arrivedTabKey = `${selectedLevel}:${activeLevelSection ?? ""}`;
-  useEffect(() => {
+  const [levelTabVisits, setLevelTabVisits] = useViewState<
+    ReadonlyMap<string, LevelTabVisit>
+  >("build.level-tabs", () => new Map(), viewScope);
+  const [arrivedAt, setArrivedAt] = useState<string>();
+  if (arrivedAt !== arrivedTabKey) {
+    setArrivedAt(arrivedTabKey);
+    const remembered =
+      buildLanding === undefined
+        ? levelTabVisits.get(arrivedTabKey)
+        : undefined;
     setAccordionOverride((current) =>
-      accordionOverrideForTab(current, arrivedTabKey),
+      arrivalAccordionOverride(current, arrivedTabKey, remembered),
     );
-  }, [arrivedTabKey]);
+    if (remembered?.choiceId !== undefined)
+      setSelectedChoiceId(remembered.choiceId);
+  }
   // Lands once the Build tab shows the evaluated level with its full
   // candidate lists. A Review from another tab arrives with an evaluation
   // that lists only each table's picks; when the full lists come in, the
@@ -1637,7 +1701,7 @@ export function CharacterEditorPage({
       return;
     }
     if (isOptionalRetrainingChoice(choice)) {
-      setSelectedLevel(choice.level);
+      setRetrainingLevel(choice.level);
       setRetrainingReview((current) => ({
         level: choice.level,
         request: (current?.request ?? 0) + 1,
@@ -2496,7 +2560,7 @@ export function CharacterEditorPage({
                   onClick={() =>
                     onNavigate(characterId, {
                       workspace: "retraining",
-                      level: selectedLevel,
+                      level: retrainingLevel ?? selectedLevel,
                     })
                   }
                 >
@@ -2822,7 +2886,9 @@ export function CharacterEditorPage({
                       className={`level-choice-workspace${activeLevelSection !== undefined && WIDE_DETAIL_SECTIONS.has(activeLevelSection) ? " is-wide-detail" : ""}`}
                     >
                       <CandidateInspectionScope
+                        viewStateScope={`${viewScope}/tab:build/level:${selectedLevel}/section:${activeLevelSection ?? "empty"}`}
                         key={`${workspaceTab === "build" ? "open" : "closed"}:${selectedLevel}:${activeLevelSection ?? "empty"}:${openAccordionKey ?? "none"}`}
+                        memoryKey={`inspected:${openAccordionKey ?? "none"}`}
                         onInspect={setInspectedOption}
                       >
                         <div
@@ -2948,7 +3014,10 @@ export function CharacterEditorPage({
                             </section>
                           )}
                         </div>
-                        <div className="shared-choice-detail">
+                        <div
+                          className="shared-choice-detail"
+                          ref={buildDetailPane}
+                        >
                           <CandidateDetail
                             byId={byId}
                             candidate={inspectedOption?.candidate}
@@ -2966,12 +3035,15 @@ export function CharacterEditorPage({
             <div
               className="builder-tab-content"
               hidden={workspaceTab !== "overview"}
+              ref={overviewScroll}
             >
               {workspaceTab === "overview" ? (
-                <BuildOverview
-                  levels={overviewLevels}
-                  onOpen={navigateToTarget}
-                />
+                <ViewStateScope name={`${viewScope}/tab:overview`}>
+                  <BuildOverview
+                    levels={overviewLevels}
+                    onOpen={navigateToTarget}
+                  />
+                </ViewStateScope>
               ) : null}
             </div>
 
@@ -2980,34 +3052,41 @@ export function CharacterEditorPage({
               hidden={workspaceTab !== "retraining"}
             >
               {workspaceTab === "retraining" ? (
-                <RetrainingWorkspace
-                  evaluation={planningEvaluation}
-                  build={build}
-                  entities={entities}
-                  byId={byId}
-                  rollbackRevision={rollbackRevision}
-                  selectedLevel={selectedLevel}
-                  onSelectLevel={(level) => {
-                    setSelectedLevel(level);
-                    onNavigate(characterId, { workspace: "retraining", level });
-                  }}
-                  onRequestDetails={setExpandedReplacementChoiceId}
-                  listedReplacementChoiceIds={
-                    planningDetailFor?.replacementChoiceIds ?? []
-                  }
-                  {...(retrainingReview === undefined
-                    ? {}
-                    : { review: retrainingReview })}
-                  onDispatch={dispatch}
-                />
+                <ViewStateScope name={`${viewScope}/tab:retraining`}>
+                  <RetrainingWorkspace
+                    evaluation={planningEvaluation}
+                    build={build}
+                    entities={entities}
+                    byId={byId}
+                    rollbackRevision={rollbackRevision}
+                    selectedLevel={retrainingLevel ?? selectedLevel}
+                    onSelectLevel={(level) => {
+                      setRetrainingLevel(level);
+                      onNavigate(characterId, {
+                        workspace: "retraining",
+                        level,
+                      });
+                    }}
+                    onRequestDetails={setExpandedReplacementChoiceId}
+                    listedReplacementChoiceIds={
+                      planningDetailFor?.replacementChoiceIds ?? []
+                    }
+                    {...(retrainingReview === undefined
+                      ? {}
+                      : { review: retrainingReview })}
+                    onDispatch={dispatch}
+                  />
+                </ViewStateScope>
               ) : null}
             </div>
 
             <div
               className="builder-tab-content"
               hidden={workspaceTab !== "details"}
+              ref={detailsScroll}
             >
               <CharacterDetailsEditor
+                viewStateScope={`${viewScope}/tab:details`}
                 active={workspaceTab === "details"}
                 candidatesListed={planningDetailFor?.workspace === "details"}
                 choices={characterDetailChoices}
@@ -3045,6 +3124,7 @@ export function CharacterEditorPage({
               aria-labelledby="diagnostics-heading"
               className="choice-pane standalone-workspace-pane builder-tab-content"
               hidden={workspaceTab !== "diagnostics"}
+              ref={diagnosticsScroll}
             >
               <header>
                 <h3 id="diagnostics-heading">Diagnostics</h3>
@@ -3078,6 +3158,7 @@ export function CharacterEditorPage({
               aria-labelledby="house-rules-heading"
               className="choice-pane standalone-workspace-pane builder-tab-content"
               hidden={workspaceTab !== "house-rules"}
+              ref={houseRulesScroll}
             >
               <header>
                 <h3 id="house-rules-heading">House rules</h3>
@@ -3108,117 +3189,190 @@ export function CharacterEditorPage({
                 <BuilderCardContext.Provider
                   value={equipmentCardSettings ?? buildCardSettings}
                 >
-                  <EquipmentWorkspace
-                    {...(inventoryFocus === undefined
-                      ? {}
-                      : { focusRequest: inventoryFocus })}
-                    build={build}
-                    entities={entities}
-                    restrictedIds={restrictedIds}
-                    byId={byId}
-                    activeDefinitionIds={
-                      currentEvaluation?.activeDefinitionIds ?? []
-                    }
-                    loadoutSlotContext={currentEvaluation?.loadoutSlotContext}
-                    workspace={workspaceTab === "shop" ? "shop" : "equipment"}
-                    loadoutView={
-                      navigation.workspace === "equipment" &&
-                      navigation.loadout === true
-                    }
-                    shopCategory={
-                      navigation.workspace === "shop"
-                        ? (navigation.category ?? "items")
-                        : "items"
-                    }
-                    onShopCategoryChange={(category) =>
-                      onNavigate(characterId, { workspace: "shop", category })
-                    }
-                    wallet={equipmentWallet}
-                    onPutInventory={(entry) =>
-                      dispatch({ kind: "put-inventory", entry })
-                    }
-                    onInventoryCommands={(commands) =>
-                      dispatch({ kind: "batch", commands })
-                    }
-                    onPurchase={(entry, priceCopper) =>
-                      dispatch({
-                        kind: "batch",
-                        commands: acquisitionCommands(
-                          build.inventory,
-                          entry,
+                  {/* Inventory, Loadout and Shop are tabs of their own: each
+                      keeps its own inspected item and scroll. */}
+                  <ViewStateScope
+                    name={`${viewScope}/tab:${workspaceTab === "shop" ? "shop" : viewTab}`}
+                  >
+                    <EquipmentWorkspace
+                      {...(inventoryFocus === undefined
+                        ? {}
+                        : { focusRequest: inventoryFocus })}
+                      build={build}
+                      entities={entities}
+                      restrictedIds={restrictedIds}
+                      byId={byId}
+                      activeDefinitionIds={
+                        currentEvaluation?.activeDefinitionIds ?? []
+                      }
+                      loadoutSlotContext={currentEvaluation?.loadoutSlotContext}
+                      workspace={workspaceTab === "shop" ? "shop" : "equipment"}
+                      loadoutView={
+                        navigation.workspace === "equipment" &&
+                        navigation.loadout === true
+                      }
+                      shopCategory={
+                        navigation.workspace === "shop"
+                          ? (navigation.category ?? "items")
+                          : "items"
+                      }
+                      onShopCategoryChange={(category) =>
+                        onNavigate(characterId, {
+                          workspace: "shop",
+                          category,
+                        })
+                      }
+                      wallet={equipmentWallet}
+                      onPutInventory={(entry) =>
+                        dispatch({ kind: "put-inventory", entry })
+                      }
+                      onInventoryCommands={(commands) =>
+                        dispatch({ kind: "batch", commands })
+                      }
+                      onPurchase={(entry, priceCopper) =>
+                        dispatch({
+                          kind: "batch",
+                          commands: acquisitionCommands(
+                            build.inventory,
+                            entry,
+                            priceCopper,
+                            byId,
+                          ),
+                        })
+                      }
+                      onSell={(entry, priceCopper, percentage) =>
+                        dispatch({
+                          kind: "sell-inventory",
+                          entryId: entry.id,
                           priceCopper,
-                          byId,
-                        ),
-                      })
-                    }
-                    onSell={(entry, priceCopper, percentage) =>
-                      dispatch({
-                        kind: "sell-inventory",
-                        entryId: entry.id,
-                        priceCopper,
-                        percentage,
-                      })
-                    }
-                    onEquipSlot={(
-                      entryId,
-                      slots,
-                      currentEntryId,
-                      currentSlots,
-                    ) => {
-                      const slotIds = slots as readonly EquipmentSlotId[];
-                      const displacedSlotIds = (currentSlots ??
-                        slots) as readonly EquipmentSlotId[];
-                      const command = loadoutChangeCommand(
-                        build.inventory.filter(({ quantity }) => quantity > 0),
-                        byId,
+                          percentage,
+                        })
+                      }
+                      onEquipSlot={(
                         entryId,
-                        slotIds,
+                        slots,
                         currentEntryId,
-                        displacedSlotIds,
-                        loadoutContext(
-                          build.textStrings,
-                          currentEvaluation?.loadoutSlotContext,
-                        ),
-                      );
-                      if (command !== undefined) dispatch(command);
-                    }}
-                    onSetWielding={(entryId, twoHanded) =>
-                      dispatch({
-                        kind: "set-inventory-wielding",
-                        entryId,
-                        twoHanded,
-                      })
-                    }
-                    onSetAugment={(bindings) =>
-                      dispatch({
-                        kind: "batch",
-                        commands: bindings.map(
-                          ({ hostEntryId, augmentEntryId }) => ({
-                            kind: "set-inventory-augment",
-                            hostEntryId,
-                            augmentEntryId,
-                          }),
-                        ),
-                      })
-                    }
-                    onSetText={(name, value) =>
-                      dispatch({ kind: "set-text", name, value })
-                    }
-                    evaluation={currentEvaluation}
-                    onLearnKnown={(entry, priceCopper) =>
-                      dispatch({ kind: "learn-known", entry, priceCopper })
-                    }
-                    onRemoveKnown={(id) =>
-                      dispatch({ kind: "remove-known", id })
-                    }
-                  />
+                        currentSlots,
+                      ) => {
+                        const slotIds = slots as readonly EquipmentSlotId[];
+                        const displacedSlotIds = (currentSlots ??
+                          slots) as readonly EquipmentSlotId[];
+                        const command = loadoutChangeCommand(
+                          build.inventory.filter(
+                            ({ quantity }) => quantity > 0,
+                          ),
+                          byId,
+                          entryId,
+                          slotIds,
+                          currentEntryId,
+                          displacedSlotIds,
+                          loadoutContext(
+                            build.textStrings,
+                            currentEvaluation?.loadoutSlotContext,
+                          ),
+                        );
+                        if (command !== undefined) dispatch(command);
+                      }}
+                      onSetWielding={(entryId, twoHanded) =>
+                        dispatch({
+                          kind: "set-inventory-wielding",
+                          entryId,
+                          twoHanded,
+                        })
+                      }
+                      onSetAugment={(bindings) =>
+                        dispatch({
+                          kind: "batch",
+                          commands: bindings.map(
+                            ({ hostEntryId, augmentEntryId }) => ({
+                              kind: "set-inventory-augment",
+                              hostEntryId,
+                              augmentEntryId,
+                            }),
+                          ),
+                        })
+                      }
+                      onSetText={(name, value) =>
+                        dispatch({ kind: "set-text", name, value })
+                      }
+                      evaluation={currentEvaluation}
+                      onLearnKnown={(entry, priceCopper) =>
+                        dispatch({ kind: "learn-known", entry, priceCopper })
+                      }
+                      onRemoveKnown={(id) =>
+                        dispatch({ kind: "remove-known", id })
+                      }
+                    />
+                  </ViewStateScope>
                 </BuilderCardContext.Provider>
               )}
             </div>
           </div>
         </div>
         <ToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
+        <LevelTabViewMemory
+          scope={`${viewScope}/tab:build/level:${selectedLevel}/section:${activeLevelSection ?? "empty"}`}
+          tabKey={arrivedTabKey}
+          shown={
+            workspaceTab === "build" &&
+            planningEvaluation !== undefined &&
+            activeChoiceSection !== undefined
+          }
+          openAccordionKey={openAccordionKey ?? null}
+          selectedChoiceId={selectedChoiceId}
+          onVisit={setLevelTabVisits}
+          page={levelChoicePage}
+          detail={buildDetailPane}
+        />
       </main>
     </BuilderCardContext.Provider>
   );
+}
+
+/**
+ * Remembers where the player is on the shown Build level tab (view-state):
+ * its open accordion item and selected choice, read back when the tab is
+ * visited again, and the level page's and detail pane's scroll, per open
+ * item (opening another item remounts the page at its top, as before).
+ * A component so its hooks follow the editor page's loading returns.
+ */
+function LevelTabViewMemory({
+  scope,
+  tabKey,
+  shown,
+  openAccordionKey,
+  selectedChoiceId,
+  onVisit,
+  page,
+  detail,
+}: {
+  readonly scope: string;
+  readonly tabKey: string;
+  readonly shown: boolean;
+  readonly openAccordionKey: string | null;
+  readonly selectedChoiceId: string | undefined;
+  readonly onVisit: Dispatch<
+    SetStateAction<ReadonlyMap<string, LevelTabVisit>>
+  >;
+  readonly page: RefObject<HTMLDivElement | null>;
+  readonly detail: RefObject<HTMLDivElement | null>;
+}) {
+  useEffect(() => {
+    if (!shown) return;
+    onVisit((current) => {
+      const visit = current.get(tabKey);
+      if (
+        visit?.open === openAccordionKey &&
+        visit.choiceId === selectedChoiceId
+      )
+        return current;
+      return new Map(current).set(tabKey, {
+        open: openAccordionKey,
+        choiceId: selectedChoiceId,
+      });
+    });
+  }, [onVisit, openAccordionKey, selectedChoiceId, shown, tabKey]);
+  useViewScroll(page, `scroll.page:${openAccordionKey ?? "none"}`, scope);
+  useViewScroll(detail, `scroll.detail:${openAccordionKey ?? "none"}`, scope);
+  return null;
 }

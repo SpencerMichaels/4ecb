@@ -17,7 +17,7 @@ import {
   applyBuildPresetCommand,
   buildPresetPlan,
   abilityScoreAdjustment,
-  accordionOverrideForTab,
+  arrivalAccordionOverride,
   accordionPicksSummary,
   arrivalChoiceId,
   defaultAccordionUnit,
@@ -1830,14 +1830,32 @@ describe("builder planning UI", () => {
     expect(defaultAccordionUnit(units, "power", unresolved)).toBe(units[0]);
   });
 
-  it("forgets an opened accordion item once its tab is left", () => {
+  it("folds a level tab only on its first visit", () => {
     const opened = { tab: "5:Powers", key: "power" };
-    expect(accordionOverrideForTab(opened, "5:Powers")).toBe(opened);
-    // Any other tab (level picker, current-level change, history) drops it,
-    // so returning to level 5's Powers arrives folded again.
-    expect(accordionOverrideForTab(opened, "7:Powers")).toBeUndefined();
-    expect(accordionOverrideForTab(opened, "5:Feats")).toBeUndefined();
-    expect(accordionOverrideForTab(undefined, "5:Powers")).toBeUndefined();
+    expect(arrivalAccordionOverride(opened, "5:Powers", undefined)).toBe(
+      opened,
+    );
+    // A first visit to another tab drops it: that tab arrives folded.
+    expect(arrivalAccordionOverride(opened, "7:Powers", undefined)).toBe(
+      undefined,
+    );
+    expect(arrivalAccordionOverride(undefined, "5:Feats", undefined)).toBe(
+      undefined,
+    );
+    // A later visit reopens what was open when the player left, or keeps
+    // everything folded if they folded it.
+    expect(
+      arrivalAccordionOverride(opened, "7:Powers", {
+        open: "daily",
+        choiceId: "daily",
+      }),
+    ).toEqual({ tab: "7:Powers", key: "daily" });
+    expect(
+      arrivalAccordionOverride(undefined, "5:Feats", {
+        open: null,
+        choiceId: undefined,
+      }),
+    ).toEqual({ tab: "5:Feats", key: null });
   });
 
   it("treats levels with no required choices as untouched", () => {

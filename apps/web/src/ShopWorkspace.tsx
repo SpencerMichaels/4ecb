@@ -47,6 +47,7 @@ import {
 } from "./item-choice-pages";
 import { canonicalItemIcon } from "./item-icons";
 import { ItemChoicePicker } from "./ItemChoicePicker";
+import { useViewScroll, useViewState } from "./view-state";
 
 type SortColumn = "name" | "level" | "price" | "owned";
 type SortDirection = "ascending" | "descending";
@@ -392,7 +393,11 @@ export function ShopWorkspace({
   const [subtype, setSubtype] = useState(initialPreferences.subtype);
   const [affordable, setAffordable] = useState(initialPreferences.affordable);
   const [proficient, setProficient] = useState(initialPreferences.proficient);
-  const [inspectedEntityId, setInspectedEntityId] = useState<string>();
+  // The catalog's own view (the editor's Shop tab view-state scope): the
+  // filters above are this browser session's Shop preferences.
+  const [inspectedEntityId, setInspectedEntityId] = useViewState<
+    string | undefined
+  >("inspected-entity", undefined);
   const [advancedOpen, setAdvancedOpen] = useState(
     initialPreferences.advancedOpen,
   );
@@ -404,16 +409,18 @@ export function ShopWorkspace({
     readonly column: SortColumn;
     readonly direction: SortDirection;
   }>(initialPreferences.sort);
-  const [offset, setOffset] = useState(0);
-  const [expandedFamilies, setExpandedFamilies] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const [collapsedCategories, setCollapsedCategories] = useState<
+  const [offset, setOffset] = useViewState("page-offset", 0);
+  const [expandedFamilies, setExpandedFamilies] = useViewState<
+    ReadonlySet<string>
+  >("families", () => new Set());
+  const [collapsedCategories, setCollapsedCategories] = useViewState<
     ReadonlySet<ShopBrowseId>
-  >(() => new Set());
-  const [preferredVariants, setPreferredVariants] = useState<
+  >("collapsed-bands", () => new Set());
+  const [preferredVariants, setPreferredVariants] = useViewState<
     ReadonlyMap<string, string>
-  >(() => new Map());
+  >("variants", () => new Map());
+  const tableScroll = useRef<HTMLDivElement>(null);
+  useViewScroll(tableScroll, "scroll.table");
   const [acquisition, setAcquisition] = useState<AcquisitionRequest>();
   const [physicalSearch, setPhysicalSearch] = useState("");
   const [physicalSubtype, setPhysicalSubtype] = useState("");
@@ -1144,7 +1151,10 @@ export function ShopWorkspace({
         ) : null}
       </div>
 
-      <div className="equipment-table-scroll shop-table-scroll">
+      <div
+        className="equipment-table-scroll shop-table-scroll"
+        ref={tableScroll}
+      >
         <table className="shop-table">
           <thead>
             <tr>

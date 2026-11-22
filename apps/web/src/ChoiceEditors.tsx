@@ -55,6 +55,7 @@ import { Icon } from "./Icon";
 import { KeyAbilitiesSummary, KeyAbilityName } from "./KeyAbilityMarker";
 import { UnavailableLabel } from "./UnavailableLabel";
 import { grantedSkillSource, grantedSkillStatus } from "./skill-training-ui";
+import { useViewState } from "./view-state";
 
 export function CompactChoiceButtons({
   label,
@@ -234,6 +235,7 @@ export function BuildPresetPanel({
     <section aria-label="Starting presets" className="build-presets">
       <div className="build-presets-content">
         <CandidateSelectionTable
+          viewStateKey="presets"
           kind="preset"
           candidates={presets.map(({ candidate }) => candidate)}
           featGroups={[]}
@@ -404,7 +406,10 @@ function ReplacementEditor({
             ) === targetType,
         );
   const [targetId, setTargetId] = useState(selected?.replacesId ?? "");
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useViewState(
+    `table:${choice.id}:replacement.show-all`,
+    false,
+  );
   const inspectCandidate = useContext(InspectCandidateContext);
   const [optimisticSelectedId, setOptimisticSelectedId] = useState(
     selected?.definitionId ?? "",
@@ -412,7 +417,7 @@ function ReplacementEditor({
   const [perusedId, setPerusedId] = useState(selected?.definitionId ?? "");
   const [perusingTarget, setPerusingTarget] = useState(false);
   const [expandedReplacementGroupKey, setExpandedReplacementGroupKey] =
-    useState("");
+    useViewState(`table:${choice.id}:replacement.group`, "");
   const target = options.find(
     (option) => option.replacesOccurrenceId === targetId,
   );
@@ -625,6 +630,7 @@ function ReplacementEditor({
         >
           {stepHeading(0)}
           <CandidateSelectionTable
+            viewStateKey={`${choice.id}:target`}
             kind={targetKind}
             expandSections
             candidates={targetCandidates}
@@ -669,6 +675,7 @@ function ReplacementEditor({
             </p>
           ) : (
             <CandidateSelectionTable
+              viewStateKey={`${choice.id}:replacement`}
               evaluation={evaluation}
               kind={replacementKind}
               {...(replacementKind === "option"
@@ -784,13 +791,19 @@ export function ChoiceEditor({
     entities,
   );
   const selected = selectedOccurrence(choice, evaluation);
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useViewState(
+    `table:${choice.id}.show-all`,
+    false,
+  );
   const inspectCandidate = useContext(InspectCandidateContext);
   const [optimisticSelectedId, setOptimisticSelectedId] = useState(
     selected?.definitionId ?? "",
   );
   const [perusedId, setPerusedId] = useState(selected?.definitionId ?? "");
-  const [stagedGroupKey, setStagedGroupKey] = useState<string>();
+  const [stagedGroupKey, setStagedGroupKey] = useViewState<string | undefined>(
+    `table:${choice.id}.group`,
+    undefined,
+  );
 
   const visibleCandidates = choice.candidates.filter((candidate) =>
     isCandidateVisible(candidate, showAll, selected?.definitionId),
@@ -960,6 +973,7 @@ export function ChoiceEditor({
       <div className="choice-editor-fields">
         {selectionTableKind !== undefined ? (
           <CandidateSelectionTable
+            viewStateKey={choice.id}
             evaluation={evaluation}
             kind={selectionTableKind}
             {...(selectionTableKind === "option"
@@ -1600,7 +1614,11 @@ function RepeatedCandidateTableEditor({
   readonly rollbackRevision: number;
   readonly onDispatch: (command: CharacterCommand) => void;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  const tableKey = choices[0]?.id ?? kind;
+  const [showAll, setShowAll] = useViewState(
+    `table:${tableKey}.show-all`,
+    false,
+  );
   const inspectCandidate = useContext(InspectCandidateContext);
   const evaluatedSlots = new Map(
     choices.map((choice) => [
@@ -1609,7 +1627,10 @@ function RepeatedCandidateTableEditor({
     ]),
   );
   const [optimisticSlots, setOptimisticSlots] = useState(evaluatedSlots);
-  const [expandedGroupKey, setExpandedGroupKey] = useState("");
+  const [expandedGroupKey, setExpandedGroupKey] = useViewState(
+    `table:${tableKey}.group`,
+    "",
+  );
   const choiceKey = choices.map((choice) => choice.id).join("\0");
 
   useEffect(() => setOptimisticSlots(new Map()), [rollbackRevision]);
@@ -1754,6 +1775,7 @@ function RepeatedCandidateTableEditor({
 
   return (
     <CandidateSelectionTable
+      viewStateKey={tableKey}
       evaluation={evaluation}
       kind={kind}
       candidates={candidates}

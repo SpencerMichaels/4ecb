@@ -431,15 +431,26 @@ export function accordionPicksSummary(
   ].join(" · ");
 }
 
+/** Where the player left a Build level tab: its open accordion item (null:
+ *  all folded) and selected choice, remembered for the editing session. */
+export interface LevelTabVisit {
+  readonly open: string | null;
+  readonly choiceId: string | undefined;
+}
+
 /**
- * The accordion item the user opened, kept only while they stay on its
- * level tab: on any other tab it is dropped, so returning to the tab (by
- * whatever route) arrives with its filled slots folded again.
+ * The accordion override a level tab arrives with. The first visit has none,
+ * so the tab arrives with its filled slots folded and its first unresolved
+ * slot open; every later visit reopens what was open when the player left
+ * (`remembered`). An override for another tab is dropped either way.
  */
-export function accordionOverrideForTab<
-  Override extends { readonly tab: string },
->(override: Override | undefined, tab: string): Override | undefined {
-  return override?.tab === tab ? override : undefined;
+export function arrivalAccordionOverride(
+  current: { readonly tab: string; readonly key: string | null } | undefined,
+  tab: string,
+  remembered: LevelTabVisit | undefined,
+): { readonly tab: string; readonly key: string | null } | undefined {
+  if (remembered !== undefined) return { tab, key: remembered.open };
+  return current?.tab === tab ? current : undefined;
 }
 
 export interface LevelChoiceProgress {

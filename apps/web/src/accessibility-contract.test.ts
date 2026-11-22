@@ -1012,7 +1012,11 @@ describe("release accessibility contract", () => {
       const start = choiceEditors.indexOf(`function ${factory}(`);
       expect(start).toBeGreaterThan(-1);
       const body = choiceEditors.slice(start);
-      expect(body).toContain("const [showAll, setShowAll] = useState(false);");
+      // Per choice, off by default, and kept when the tab is shown again
+      // (view-state).
+      expect(body).toMatch(
+        /const \[showAll, setShowAll\] = useViewState\(\s*`table:[^`]+\.show-all`,\s*false,\s*\);/,
+      );
       expect(body).toContain("onToggleShowIllegal={() => setShowAll");
     }
   });

@@ -103,6 +103,7 @@ import {
 import { useArmedAction } from "./useArmedAction";
 import { useFittedTableHeight } from "./use-fitted-table-height";
 import { useReviewLanding, type ReviewLanding } from "./review-landing";
+import { useViewScroll, useViewState } from "./view-state";
 import {
   BuilderCreatureCard,
   BuilderItemCard,
@@ -1151,11 +1152,15 @@ export function EquipmentWorkspace({
   /** Forgets a learned record (a granted one can't be removed). */
   readonly onRemoveKnown: (entryId: string) => void;
 }) {
-  const [inspected, setInspected] = useState<InspectedItemDetail>();
+  // Under the editor's per-tab view-state scope (Inventory, Loadout and
+  // Shop each have their own), so switching tabs keeps each one's view.
+  const [inspected, setInspected] = useViewState<
+    InspectedItemDetail | undefined
+  >("inspected", undefined);
   const known = useKnownRecordsModel(build, evaluation, byId);
-  const [knownGroupExpansion, setKnownGroupExpansion] = useState<
+  const [knownGroupExpansion, setKnownGroupExpansion] = useViewState<
     ReadonlyMap<KnownRecordKind, boolean>
-  >(new Map());
+  >("known-bands", () => new Map());
   const [pendingFree, setPendingFree] = useState<{
     readonly entity: ContentEntity;
     readonly allowances: readonly RitualAllowance[];
@@ -1171,17 +1176,17 @@ export function EquipmentWorkspace({
   // A "Remove" click arms the button (a second click confirms) instead of a
   // native confirm() dialog.
   const removeAction = useArmedAction("inventory-remove-trigger");
-  const [inventoryCategoryExpansion, setInventoryCategoryExpansion] = useState<
-    ReadonlyMap<InventoryCategoryId, boolean>
-  >(
-    () =>
-      new Map(
-        INVENTORY_CATEGORIES.map(({ id, initiallyExpanded }) => [
-          id,
-          initiallyExpanded,
-        ]),
-      ),
-  );
+  const [inventoryCategoryExpansion, setInventoryCategoryExpansion] =
+    useViewState<ReadonlyMap<InventoryCategoryId, boolean>>(
+      "inventory-bands",
+      () =>
+        new Map(
+          INVENTORY_CATEGORIES.map(({ id, initiallyExpanded }) => [
+            id,
+            initiallyExpanded,
+          ]),
+        ),
+    );
   const ownedDefinitions = useMemo(
     () =>
       activeDefinitionIds.flatMap((id) => {
@@ -1202,6 +1207,12 @@ export function EquipmentWorkspace({
   // level page's tables do (use-fitted-table-height.ts).
   const primary = useRef<HTMLDivElement>(null);
   useFittedTableHeight(primary, ".equipment-table-scroll");
+  const modeContent = useRef<HTMLDivElement>(null);
+  const inventoryTableScroll = useRef<HTMLDivElement>(null);
+  const detailPane = useRef<HTMLDivElement>(null);
+  useViewScroll(modeContent, "scroll.content");
+  useViewScroll(inventoryTableScroll, "scroll.table");
+  useViewScroll(detailPane, "scroll.detail");
   // Select the requested holding once per request: inspect it, expand its
   // category, then land on its row (scrolled into view, its button
   // focused) once the expanded category renders it.
@@ -1619,7 +1630,7 @@ export function EquipmentWorkspace({
         >
           {workspace === "equipment" ? (
             <>
-              <div className="equipment-mode-content">
+              <div className="equipment-mode-content" ref={modeContent}>
                 {loadoutView ? (
                   <LoadoutGrid
                     inventory={inventory}
@@ -1637,7 +1648,10 @@ export function EquipmentWorkspace({
                     known.allowanceGroups.length === 0 ? (
                       <p>No carried inventory.</p>
                     ) : (
-                      <div className="equipment-table-scroll inventory-table-scroll">
+                      <div
+                        className="equipment-table-scroll inventory-table-scroll"
+                        ref={inventoryTableScroll}
+                      >
                         <table className="inventory-table">
                           <thead>
                             <tr>
@@ -2130,6 +2144,7 @@ export function EquipmentWorkspace({
         </div>
         <div
           className={`shared-choice-detail${workspace === "shop" ? " shop-rail" : ""}`}
+          ref={detailPane}
         >
           <ItemDetail
             byId={byId}

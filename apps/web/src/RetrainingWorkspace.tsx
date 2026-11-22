@@ -22,6 +22,7 @@ import {
 import { ChoiceAccordionItem } from "./ChoiceAccordionItem";
 import { ChoiceEditor } from "./ChoiceEditors";
 import { Icon } from "./Icon";
+import { useViewScroll } from "./view-state";
 
 const CATEGORIES: readonly RetrainingCategory[] = ["skill", "feat", "power"];
 
@@ -76,6 +77,12 @@ export function RetrainingWorkspace({
   readonly onDispatch: (command: CharacterCommand) => void;
 }) {
   const [editingLevel, setEditingLevel] = useState<number>();
+  // Under the editor's Retraining view-state scope: the level list and its
+  // detail pane scroll back to where the player left them.
+  const levelPage = useRef<HTMLDivElement>(null);
+  const detailPane = useRef<HTMLDivElement>(null);
+  useViewScroll(levelPage, "scroll.page");
+  useViewScroll(detailPane, "scroll.detail");
   const handledReview = useRef<number>(undefined);
   useEffect(() => {
     if (review === undefined || handledReview.current === review.request)
@@ -116,7 +123,7 @@ export function RetrainingWorkspace({
           </div>
         ) : (
           <div className="level-choice-workspace retraining-workspace">
-            <div className="level-choice-page">
+            <div className="level-choice-page" ref={levelPage}>
               <table className="retraining-levels">
                 <thead>
                   <tr>
@@ -203,7 +210,7 @@ export function RetrainingWorkspace({
                 </tbody>
               </table>
             </div>
-            <div className="shared-choice-detail">
+            <div className="shared-choice-detail" ref={detailPane}>
               <CandidateDetail
                 byId={byId}
                 candidate={
