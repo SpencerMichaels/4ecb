@@ -561,6 +561,15 @@ separate header or level rail.
   campaign character the active layers plus its campaign's newest installed
   revision, materialized only when the dialog opens; D116).
   Raise new character issues the same way, never as one-off banners.
+  A character whose bound profile pack isn't stored (moved from another
+  browser by `.4ecb` import, share or backup restore) has it recomposed from
+  its installed layers, plus its installed campaign revision for a campaign
+  binding, before the editor or sheet opens it (`bound-content.ts`
+  `ensureBoundProfilePack` → content worker → browser-storage
+  `restoreBoundProfile`); it is stored only when the digest equals the
+  binding's, so a character is never re-pinned. What is still missing is
+  described by `boundContentMessage`, shared by the not-installed issue, the
+  Build/Details `BoundContentNotice` and the sheet's notice.
   An issue's `target` names the exact choice (choice ID, or the holding
   for an item's choice); its Review lands there through `review-landing.ts`
   (`reviewLandingElementIds` in `builder-ui.ts`: the step's own section,

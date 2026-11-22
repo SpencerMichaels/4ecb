@@ -1930,6 +1930,22 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
     warlock's Eldritch Pact or a rogue's Rogue Tactics.
   - **Wrong if:** unreadable grey on the dark card paper, a struck active
     line, or struck lines in print.
+- [ ] **Characters from another browser.** Added 2026-11-22.
+  - **Where:** localhost with `local-wotc-corrected-c8a54605fcbc.4ecp`
+    installed: open the Skald save (twice). Then, in a fresh browser profile
+    without that pack, import the same `.4ecb`: Build tab, Details tab,
+    Diagnostics, and the sheet's `?preview=1`.
+  - **Expect:** with the pack, a few seconds' longer first load, then the
+    normal Build tab; the second open at normal speed. Without it, the
+    "Game content isn't installed" notice naming
+    "local-wotc-corrected-c8a54605fcbc (version dcce0349): missing" and the
+    file to import, "Open Settings" and (with other content active) "Move
+    to <pack names>" opening the update dialog; the same notice on Details;
+    the issue's text matching; a bar above the print-preview pages that
+    doesn't print.
+  - **Wrong if:** "Active browser content profile" as the Move label, the
+    long pack ID scrolling sideways at 140% zoom, muted unreadable text in
+    dark mode.
 
 ## Decisions
 

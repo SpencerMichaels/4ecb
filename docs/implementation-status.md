@@ -60,6 +60,17 @@ A player's Skald build plus owner reports, fixed as one batch:
   evaluation, house rule, illegal pick or an option owned another way marks
   nothing.
 
+- **Characters moved between browsers** (`bd9081a6`, `b79c0ee7`): a bound
+  profile pack exists only in the browser that composed it, so every
+  imported, shared or restored character opened as "Content is unavailable
+  for planning" even with its layers installed. Opening it now recomposes
+  the profile from installed layers (and campaign revision), stored only on
+  an exact digest match; `getPack` no longer caches "not found". The
+  dead-end text is replaced by one player-terms message (`bound-content.ts`)
+  naming each pack's state and what to import, with "Open Settings" and
+  "Move to <content>", on the Build and Details tabs, the issue, the sheet
+  and print preview.
+
 Needs a pack rebuild (`build-private-content.sh`) for the Insight correction
 and the Grants line. Visual checks: `docs/visual-review-checklist.md`
 Pass 28.
