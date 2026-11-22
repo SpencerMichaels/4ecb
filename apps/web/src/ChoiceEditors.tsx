@@ -1762,6 +1762,7 @@ function RepeatedCandidateTableEditor({
       selectionLimit={choices.length}
       selectedOnlyToggle={kind === "background"}
       showIllegal={showAll}
+      chosenCount={occupiedChoiceIds.size}
       onExpandGroup={setExpandedGroupKey}
       onInspect={(candidate) => {
         const entity = byId.get(candidate.definitionId.toLocaleLowerCase());

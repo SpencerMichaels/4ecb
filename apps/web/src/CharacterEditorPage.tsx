@@ -107,6 +107,7 @@ import {
   presentationUnitPicks,
   presentationUnitStatus,
   presentationUnitTitle,
+  presentedUnitChoices,
   dependentFlowStepIds,
   openedFlowStepId,
   isPrimaryBuildChoice,
@@ -1183,7 +1184,9 @@ export function CharacterEditorPage({
         (section === "Ability Scores" &&
           selectedLevel === 1 &&
           abilityScoresIncomplete) ||
-        choices.some(isUnresolvedChoice),
+        presentedUnitChoices(choices, levelChoicePresentation).some(
+          isUnresolvedChoice,
+        ),
     )?.section ?? levelSectionTabs[0];
   const requestedLevelSection =
     selectedSectionByLevel[selectedLevel] ??
@@ -1207,10 +1210,13 @@ export function CharacterEditorPage({
   const selectedChoiceOnTab = activeSectionChoices.some(
     (choice) => choice.id === selectedChoiceId || choice === selectedUnitRoot,
   );
+  const activeSectionArrivalId = arrivalChoiceId(
+    presentedUnitChoices(activeSectionChoices, levelChoicePresentation),
+  );
   useEffect(() => {
     if (selectedChoiceOnTab) return;
-    setSelectedChoiceId(arrivalChoiceId(activeSectionChoices));
-  }, [activeSectionChoices, selectedChoiceOnTab]);
+    setSelectedChoiceId(activeSectionArrivalId);
+  }, [activeSectionArrivalId, selectedChoiceOnTab]);
   // An accordion item the user opened stays open only for that tab visit:
   // leaving the tab by any route (level picker, current-level change, browser
   // history) drops it, so coming back arrives folded again.
@@ -1678,7 +1684,11 @@ export function CharacterEditorPage({
     const sectionChoices =
       displayedChoiceSections.find((group) => group.section === section)
         ?.choices ?? [];
-    setSelectedChoiceId(arrivalChoiceId(sectionChoices));
+    setSelectedChoiceId(
+      arrivalChoiceId(
+        presentedUnitChoices(sectionChoices, levelChoicePresentation),
+      ),
+    );
     onNavigate(characterId, {
       workspace: "build",
       level: selectedLevel,
@@ -2733,7 +2743,10 @@ export function CharacterEditorPage({
                             ((section === "Ability Scores" &&
                               selectedLevel === 1 &&
                               abilityScoresIncomplete) ||
-                              sectionChoices.some(isUnresolvedChoice));
+                              presentedUnitChoices(
+                                sectionChoices,
+                                levelChoicePresentation,
+                              ).some(isUnresolvedChoice));
                           const tabId = `level-${selectedLevel}-${levelChoiceTabSlug(section)}-tab`;
                           const panelId = levelTabPanelId(
                             selectedLevel,

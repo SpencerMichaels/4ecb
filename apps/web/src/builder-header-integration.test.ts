@@ -208,11 +208,14 @@ describe("one table or none at a time", () => {
     // Arrival selects the first unresolved choice or none, so a filled tab
     // arrives folded (see arrivalChoiceId/defaultAccordionUnit).
     expect(source).toContain("defaultAccordionUnit(");
+    // A tab's arrival reads every slot of its units (presentedUnitChoices),
+    // so a half-filled group of skills or at-wills still counts as open.
     expect(source).toContain(
-      "setSelectedChoiceId(arrivalChoiceId(activeSectionChoices));",
+      "presentedUnitChoices(activeSectionChoices, levelChoicePresentation)",
     );
+    expect(source).toContain("setSelectedChoiceId(activeSectionArrivalId);");
     expect(source).toContain(
-      "setSelectedChoiceId(arrivalChoiceId(sectionChoices));",
+      "presentedUnitChoices(sectionChoices, levelChoicePresentation)",
     );
     expect(source).toContain(
       "setSelectedChoiceId(arrivalChoiceId(destinationChoices));",

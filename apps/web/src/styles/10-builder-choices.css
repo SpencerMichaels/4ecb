@@ -611,7 +611,8 @@
 }
 
 /* Search (with its own clear "x"), then the favorites and illegal-options
-   toggles side by side, then the row count at the far right. */
+   toggles side by side, then a multi-pick table's chosen count and the
+   row count at the far right. */
 .selection-table-search {
   flex: 1 1 auto;
   min-width: 0;
@@ -669,6 +670,16 @@
   font-variant-numeric: tabular-nums;
   inline-size: 11ch;
   text-align: end;
+  white-space: nowrap;
+}
+
+/* A multi-pick table's "1 of 2 chosen", beside the shown count; tabular
+   digits so picking never moves the toolbar. */
+.selection-table-picks {
+  flex: none;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   white-space: nowrap;
 }
 

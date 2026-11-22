@@ -82,6 +82,7 @@ import {
   powerTableLevel,
   presentLevelChoices,
   presentedChoiceSection,
+  presentedUnitChoices,
   presentationUnitRoot,
   primaryDetailTypeLabel,
   reviewLandingElementIds,
@@ -3033,5 +3034,73 @@ describe("conventional option order", () => {
   it("keeps content order for other choices", () => {
     const options = ["Good", "Evil", "Unaligned"];
     expect(conventionalOptionOrder("Alignment", options, name)).toBe(options);
+  });
+});
+
+describe("multi-pick completeness on a level tab", () => {
+  const slot = (
+    id: string,
+    type: string,
+    ruleOrdinal: number,
+    index: number,
+    selected?: string,
+  ): EvaluatedChoice => ({
+    id,
+    level: 1,
+    providerOccurrenceId: "class",
+    ruleOrdinal,
+    index,
+    type,
+    optional: false,
+    ...(selected === undefined ? {} : { selectedOccurrenceId: selected }),
+    candidates: [candidate(`${id}-option`)],
+  });
+  // A level-1 bard: 4 class skills and 2 at-will powers, one of each picked.
+  const skills = [
+    slot("skill-0", "Skill Training", 8, 0, "acrobatics"),
+    slot("skill-1", "Skill Training", 8, 1),
+    slot("skill-2", "Skill Training", 8, 2),
+    slot("skill-3", "Skill Training", 8, 3),
+  ];
+  const atWills = [
+    slot("at-will-0", "Power", 1, 0, "vicious-mockery"),
+    slot("at-will-1", "Power", 1, 1),
+  ];
+
+  it("reads every slot a tab's presentation choice stands for", () => {
+    const presentation = presentLevelChoices([...skills, ...atWills]);
+    // The tab lists only each unit's first slot, which is filled.
+    expect(presentation.presentationChoices.map(({ id }) => id)).toEqual([
+      "skill-0",
+      "at-will-0",
+    ]);
+    expect(presentation.presentationChoices.some(isUnresolvedChoice)).toBe(
+      false,
+    );
+    const units = presentedUnitChoices(
+      presentation.presentationChoices,
+      presentation,
+    );
+    expect(units.map(({ id }) => id)).toEqual([
+      ...skills.map(({ id }) => id),
+      ...atWills.map(({ id }) => id),
+    ]);
+    expect(units.some(isUnresolvedChoice)).toBe(true);
+    // Arrival opens the first open slot, inside the filled first slot's unit.
+    expect(arrivalChoiceId(units)).toBe("skill-1");
+  });
+
+  it("is complete only once every slot is filled", () => {
+    const filled = [...skills, ...atWills].map((choice) =>
+      choice.selectedOccurrenceId === undefined
+        ? { ...choice, selectedOccurrenceId: `${choice.id}-pick` }
+        : choice,
+    );
+    const presentation = presentLevelChoices(filled);
+    expect(
+      presentedUnitChoices(presentation.presentationChoices, presentation).some(
+        isUnresolvedChoice,
+      ),
+    ).toBe(false);
   });
 });

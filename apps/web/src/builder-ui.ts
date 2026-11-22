@@ -2428,6 +2428,19 @@ export function presentationUnit(
   );
 }
 
+/**
+ * Every choice `presented` stands for on its level tab: a tab lists one
+ * presentation choice per unit (the first skill training slot, a repeated
+ * group's first slot, a flow's first step), so a tab's completeness and
+ * arrival read the whole units, never only their first slots.
+ */
+export function presentedUnitChoices(
+  presented: readonly EvaluatedChoice[],
+  presentation: LevelChoicePresentation,
+): readonly EvaluatedChoice[] {
+  return presented.flatMap((choice) => presentationUnit(choice, presentation));
+}
+
 /** The heading a presentation unit folds to on its level tab. */
 export function presentationUnitTitle(
   unit: readonly EvaluatedChoice[],

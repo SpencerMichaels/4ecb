@@ -370,6 +370,7 @@ export function CandidateSelectionTable({
   byId,
   disabled,
   selectionLimit,
+  chosenCount,
   nameColumnLabel,
   expandSections = false,
   selectedOnlyToggle = false,
@@ -388,6 +389,9 @@ export function CandidateSelectionTable({
   readonly byId: ReadonlyMap<string, ContentEntity>;
   readonly disabled: boolean;
   readonly selectionLimit?: number;
+  /** A multi-pick table's filled slots: shown as "chosen of selectionLimit"
+   *  in the toolbar when the table allows more than one pick. */
+  readonly chosenCount?: number;
   readonly nameColumnLabel?: string;
   /** Open every type section by default (short lists, e.g. what the
    *  character already has); they can still be folded by hand. */
@@ -1259,6 +1263,13 @@ export function CandidateSelectionTable({
                 </span>
               )}
             </button>
+          )}
+          {chosenCount === undefined ||
+          selectionLimit === undefined ||
+          selectionLimit < 2 ? null : (
+            <strong className="selection-table-picks" aria-live="polite">
+              {chosenCount} of {selectionLimit} chosen
+            </strong>
           )}
           <span className="selection-table-count">{totalRows} shown</span>
         </div>
