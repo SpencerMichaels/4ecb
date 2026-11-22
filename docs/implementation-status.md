@@ -86,8 +86,13 @@ A player's Skald build plus owner reports, fixed as one batch:
   Revelation) are one group via `EvaluatedChoice.repeatsRuleOrdinal`
   (cache `evaluated-character-v132`), titled without "1"/"2".
 
-Needs a pack rebuild (`build-private-content.sh`) for the Insight correction
-and the Grants line. Visual checks: `docs/visual-review-checklist.md`
+- **Aerenal Arcanist** (`40b5a82d`): correction moves CBLoader's level-16
+  and level-22 Mage copies of the feat's spellbook selects off level 2
+  (copy-paste error; EPG: one extra per utility level). A scan found no
+  other record with the pattern.
+
+Needs a pack rebuild (`build-private-content.sh`) for the Insight and
+Aerenal Arcanist corrections and the Grants line. Visual checks: `docs/visual-review-checklist.md`
 Pass 28.
 
 ## Playtest fixes (2026-11-16)
