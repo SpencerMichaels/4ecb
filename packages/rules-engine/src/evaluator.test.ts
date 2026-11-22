@@ -490,6 +490,39 @@ describe("character evaluator", () => {
         ),
       ).toEqual([[]]);
     });
+    it("marks a select that repeats an earlier identical one", () => {
+      // Well Traveled's two `select type="Language" number="2"`, Ring of
+      // Borrowed Spells' identical select+modify pairs: one pick of N.
+      const repeats = (rules: ReturnType<typeof rule>[]) =>
+        evaluateWith(rules)
+          .choices.filter(
+            ({ providerOccurrenceId }) => providerOccurrenceId === "item",
+          )
+          .map(({ ruleOrdinal, index, repeatsRuleOrdinal }) => [
+            ruleOrdinal,
+            index,
+            repeatsRuleOrdinal,
+          ]);
+      expect(
+        repeats([
+          rule("select", { type: "Power", number: "2", Category: "daily" }, 0),
+          rule("select", { type: "Power", Category: "daily" }, 1),
+          // Another category, or a pick modified differently, stays apart.
+          rule("select", { type: "Power", Category: "encounter" }, 2),
+          rule("select", { type: "Power", Category: "daily" }, 3),
+          usageModify(4),
+          rule("select", { type: "Power", Category: "daily" }, 5),
+          usageModify(6),
+        ]),
+      ).toEqual([
+        [0, 0, undefined],
+        [0, 1, undefined],
+        [1, 0, 0],
+        [2, 0, undefined],
+        [3, 0, undefined],
+        [5, 0, 3],
+      ]);
+    });
   });
   it("keeps every textstring contribution with its source", () => {
     const occurrence = (id: string): CharacterOccurrence => ({

@@ -35,6 +35,7 @@ import {
 } from "./expressions";
 import {
   parseRules,
+  repeatedSelectOrdinal,
   splitPowerReplace,
   type ExecutableRule,
   type GrantRule,
@@ -104,7 +105,7 @@ import {
 
 /** Bump whenever EvaluationInput semantics or EvaluatedCharacter shape changes. */
 export const RULES_EVALUATION_CACHE_VERSION =
-  "evaluated-character-v131-2026-11-22-already-class-skill-sources";
+  "evaluated-character-v132-2026-11-22-repeated-select-groups";
 
 export interface CharacterOccurrence {
   readonly id: string;
@@ -221,6 +222,14 @@ export interface EvaluatedChoice {
   readonly level: number;
   readonly providerOccurrenceId: string;
   readonly ruleOrdinal: number;
+  /**
+   * The earlier select of the same provider this choice's select repeats
+   * (identical but for `number` and `Level`, `repeatedSelectOrdinal`):
+   * its slots and this one's at the same `level` are one pick of N, as a
+   * single `number=N` select's are.
+   * Each slot keeps its own `ruleOrdinal`, which saved picks key on.
+   */
+  readonly repeatsRuleOrdinal?: number;
   readonly index: number;
   readonly type: string;
   readonly name?: string;
@@ -3306,6 +3315,14 @@ function evaluateCharacterInternal(
       occurrence.acquiredLevel,
       rule.source.level.minimum,
     );
+    const providerEntity = index.get(occurrence.definitionId);
+    const repeatsRuleOrdinal =
+      providerEntity === undefined
+        ? undefined
+        : repeatedSelectOrdinal(
+            parseRules(providerEntity.id, providerEntity.rules),
+            rule,
+          );
     for (let choiceIndex = 0; choiceIndex < count; choiceIndex += 1) {
       if (
         droppedSelectSlots.has(
@@ -3453,6 +3470,7 @@ function evaluateCharacterInternal(
         level: choiceLevel,
         providerOccurrenceId: occurrence.id,
         ruleOrdinal: rule.source.ordinal,
+        ...(repeatsRuleOrdinal === undefined ? {} : { repeatsRuleOrdinal }),
         index: choiceIndex,
         type: rule.type,
         ...(rule.name === undefined ? {} : { name: rule.name }),

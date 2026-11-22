@@ -487,3 +487,75 @@ export function parseRules(
   byProvider.set(providerId, parsed);
   return parsed;
 }
+
+/** A statement's authored form apart from `omit`: attribute names folded
+ *  to lower case, sorted, values and text trimmed. */
+function statementSignature(
+  statement: RuleStatement,
+  omit: ReadonlySet<string>,
+): string {
+  const attributes = statement.attributes
+    .map(({ name, value }) => [name.trim().toLowerCase(), value.trim()])
+    .filter(([name]) => !omit.has(name!))
+    .sort(([left], [right]) => (left! < right! ? -1 : left! > right! ? 1 : 0));
+  return JSON.stringify([
+    statement.name.trim().toLowerCase(),
+    attributes,
+    statement.text.trim(),
+  ]);
+}
+
+/** A select's count, and its level, which only sets the level its slots
+ *  are chosen at (`Level="2"` on a feature a level-2 character gains). */
+const SLOT_COUNT_AND_LEVEL = new Set(["number", "level"]);
+const NO_ATTRIBUTE = new Set<string>();
+const repeatedSelectCache = new WeakMap<
+  readonly ExecutableRule[],
+  ReadonlyMap<number, number>
+>();
+
+/**
+ * The earlier select of the same rules that `select` repeats, by ordinal,
+ * or undefined when it repeats none: content that authors one pick of N as
+ * separate identical selects (Well Traveled's two `select type="Language"
+ * number="2"`, an Essentials mage's "Level 1 Mage Daily Powers" pair, Ring
+ * of Borrowed Spells' select+modify pairs). Identical means every authored
+ * attribute but `number` and `Level` (type, category, name, requires,
+ * spellbook, prepare, optional, existing, default, grant), the label, and
+ * the modify rules that follow each up to the next select (they change the
+ * preceding select's pick), so a pick changed differently stays its own
+ * choice. `Level` only delays a select's slots ("Level 2 Mage Utility
+ * Powers" authors it on one of its two selects): slots are one pick only
+ * where they fall at the same level.
+ */
+export function repeatedSelectOrdinal(
+  rules: readonly ExecutableRule[],
+  select: SelectRule,
+): number | undefined {
+  let byOrdinal = repeatedSelectCache.get(rules);
+  if (byOrdinal === undefined) {
+    const first = new Map<string, number>();
+    const repeats = new Map<number, number>();
+    rules.forEach((rule, index) => {
+      if (rule.kind !== "select") return;
+      const modifies: string[] = [];
+      for (const following of rules.slice(index + 1)) {
+        if (following.kind === "select") break;
+        if (following.kind === "modify")
+          modifies.push(
+            statementSignature(following.source.original, NO_ATTRIBUTE),
+          );
+      }
+      const signature = JSON.stringify([
+        statementSignature(rule.source.original, SLOT_COUNT_AND_LEVEL),
+        modifies,
+      ]);
+      const earlier = first.get(signature);
+      if (earlier === undefined) first.set(signature, rule.source.ordinal);
+      else repeats.set(rule.source.ordinal, earlier);
+    });
+    byOrdinal = repeats;
+    repeatedSelectCache.set(rules, byOrdinal);
+  }
+  return byOrdinal.get(select.source.ordinal);
+}

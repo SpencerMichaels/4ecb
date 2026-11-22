@@ -173,3 +173,57 @@ describe("repeatedChoiceTableKind", () => {
     expect(repeatedChoiceTableKind(typed("Replacement"))).toBeUndefined();
   });
 });
+
+describe("identical selects of one source", () => {
+  /** Well Traveled's two `select type="Language" number="2"`: the second
+   *  rule repeats the first (`repeatsRuleOrdinal`), one pick of four. */
+  const wellTraveled = (
+    selected: readonly (string | undefined)[],
+  ): EvaluatedChoice[] =>
+    slots(selected).map((choice, slot) => {
+      const ruleOrdinal = slot < 2 ? 0 : 1;
+      return {
+        ...choice,
+        ruleOrdinal,
+        index: slot % 2,
+        ...(ruleOrdinal === 0 ? {} : { repeatsRuleOrdinal: 0 }),
+      };
+    });
+
+  it("share one table across their rules", () => {
+    const choices = wellTraveled([
+      "ID_SYN_LANGUAGE_ELVEN",
+      undefined,
+      "ID_SYN_LANGUAGE_GOBLIN",
+      undefined,
+    ]);
+    const presentation = presentLevelChoices(choices);
+    expect(presentation.presentationChoices).toEqual([choices[0]]);
+    expect(presentation.repeatedGroupByChoiceId.get(choices[3]!.id)).toEqual(
+      choices,
+    );
+    const html = render(choices);
+    expect(html.match(/candidate-selection-table /g)).toHaveLength(1);
+    expect(html).toContain("2 of 4 chosen");
+    expect(html).toContain("choice-section-incomplete");
+    // Review of the second rule's slot lands on the shared table.
+    expect(reviewLandingElementIds(choices[3]!, presentation, "panel")).toEqual(
+      [choiceSectionId(choices[0]!.id), "panel"],
+    );
+  });
+
+  it("stay apart from a different select of the same source", () => {
+    // Two selects that differ (no `repeatsRuleOrdinal`): two groups.
+    const separate = slots([undefined, undefined, undefined, undefined]).map(
+      (choice, slot) => ({
+        ...choice,
+        ruleOrdinal: slot < 2 ? 0 : 1,
+        index: slot % 2,
+      }),
+    );
+    const groups = new Set(
+      presentLevelChoices(separate).repeatedGroupByChoiceId.values(),
+    );
+    expect([...groups].map((group) => group.length)).toEqual([2, 2]);
+  });
+});

@@ -115,6 +115,7 @@ const encounters = [
   power("POWER_E1", "Synthetic Strike", "Encounter"),
   power("POWER_E2", "Synthetic Burst", "Encounter"),
 ];
+const dailies = [power("POWER_D1", "Synthetic Blast", "Daily")];
 const atWills = [
   power("POWER_A1", "Synthetic Jab", "At-Will"),
   power("POWER_A2", "Synthetic Feint", "At-Will"),
@@ -129,6 +130,7 @@ const byId = new Map(
   [
     ...Object.values(providers),
     ...encounters,
+    ...dailies,
     ...atWills,
     ...breathOptions,
   ].map((record) => [record.id.toLocaleLowerCase(), record] as const),
@@ -213,10 +215,13 @@ const choices = {
       candidates: atWillCandidates,
     }),
   ),
+  // The Essentials mage's two identical selects: one pick of two.
   mage: [0, 1].map((ruleOrdinal) =>
     slot(`mage-${ruleOrdinal}`, "mage", "Power", {
       ruleOrdinal,
+      ...(ruleOrdinal === 0 ? {} : { repeatsRuleOrdinal: 0 }),
       name: "Power Daily 7",
+      candidates: [candidate("POWER_D1")],
     }),
   ),
   hexblade: slot("hexblade", "hexblade", "Power", { name: "Power Daily 7" }),
@@ -324,10 +329,21 @@ describe("a choice's source in its title", () => {
   });
 
   it("drops the words a level-progression source repeats from its slot", () => {
+    // Its two identical selects are one pick, never numbered.
     expect(choices.mage.map(title)).toEqual([
-      "Daily Power 1 (Mage)",
-      "Daily Power 2 (Mage)",
+      "Daily Power (Mage)",
+      "Daily Power (Mage)",
     ]);
+    expect(repeatedChoiceGroupTitle(choices.mage, evaluation, byId)).toBe(
+      "Daily Powers (Mage)",
+    );
+    const presentation = presentLevelChoices(allChoices);
+    expect(presentation.repeatedGroupByChoiceId.get("mage-1")).toEqual(
+      choices.mage,
+    );
+    expect(
+      presentationUnitTitle(choices.mage, presentation, evaluation, byId),
+    ).toBe("Daily Powers (Mage)");
     // A source that is the slot's own name reads the same way.
     expect(title(choices.hexblade)).toBe("Daily Power (Hexblade)");
     expect(title(choices.elementalist)).toBe("Utility Power (Elementalist)");

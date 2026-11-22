@@ -2354,7 +2354,21 @@ export function groupDependentChoiceFlows(
   return flows;
 }
 
-/** Group positional slots emitted by one select rule without merging them. */
+/**
+ * The select a slot belongs to as the player sees it: its own rule's
+ * ordinal, or the earlier identical select's its rule repeats
+ * (`EvaluatedChoice.repeatsRuleOrdinal`), so Well Traveled's two
+ * `select type="Language" number="2"` are one pick of four.
+ */
+export function choiceSlotGroupOrdinal(choice: EvaluatedChoice): number {
+  return choice.repeatsRuleOrdinal ?? choice.ruleOrdinal;
+}
+
+/**
+ * Group the positional slots of one select rule, or of a provider's
+ * identical selects (`choiceSlotGroupOrdinal`), without merging them: each
+ * slot stays its own choice, saved under its own rule.
+ */
 export function groupRepeatedChoiceSlots(
   choices: readonly EvaluatedChoice[],
 ): readonly (readonly EvaluatedChoice[])[] {
@@ -2363,7 +2377,7 @@ export function groupRepeatedChoiceSlots(
     const key = [
       choice.level,
       choice.providerOccurrenceId,
-      choice.ruleOrdinal,
+      choiceSlotGroupOrdinal(choice),
       choice.type,
       choice.name,
     ].join("\0");
@@ -3207,10 +3221,11 @@ function holdsPhrase(text: string, phrase: string): boolean {
 }
 
 /**
- * The separate choices (one per rule select; a repeated group's slots are
- * one) its provider makes at `choice`'s level under the same base title,
- * `choice` included, in rule order: Channel Divinity's two "Encounter
- * Power" selects. Just `[choice]` when it is the only one.
+ * The separate choices (one per rule select; a repeated group's slots,
+ * identical selects' included, are one) its provider makes at `choice`'s
+ * level under the same base title, `choice` included, in rule order:
+ * Channel Divinity's two "Encounter Power" selects. Just `[choice]` when
+ * it is the only one.
  */
 function siblingChoices(
   choice: EvaluatedChoice,
@@ -3221,20 +3236,22 @@ function siblingChoices(
 ): readonly EvaluatedChoice[] {
   const level = choiceLevel(choice);
   const byOrdinal = new Map<number, EvaluatedChoice>([
-    [choice.ruleOrdinal, choice],
+    [choiceSlotGroupOrdinal(choice), choice],
   ]);
   for (const other of evaluation.choices) {
     if (
       other.providerOccurrenceId !== choice.providerOccurrenceId ||
-      byOrdinal.has(other.ruleOrdinal) ||
+      byOrdinal.has(choiceSlotGroupOrdinal(other)) ||
       choiceLevel(other) !== level ||
       isOptionalRetrainingChoice(other)
     )
       continue;
     if (baseChoiceTitle(other, evaluation, byId, fallback).title === base)
-      byOrdinal.set(other.ruleOrdinal, other);
+      byOrdinal.set(choiceSlotGroupOrdinal(other), other);
   }
-  return [...byOrdinal.values()].sort((a, b) => a.ruleOrdinal - b.ruleOrdinal);
+  return [...byOrdinal.values()].sort(
+    (a, b) => choiceSlotGroupOrdinal(a) - choiceSlotGroupOrdinal(b),
+  );
 }
 
 /**
@@ -3247,8 +3264,10 @@ function siblingChoices(
  * Wild: Hunter"). Another source that already names the title heads it
  * alone ("Bonus Feat"), a title that names its source stays as it is, and
  * the provider's separate same-titled selects are numbered ("Encounter
- * Power 2 (Channel Divinity)", "Daily Power 1 (Mage)"). `generic` replaces the generic title in the result (the
- * Overview's card type) without changing how siblings are counted.
+ * Power 2 (Channel Divinity)"), except identical ones, which are one pick
+ * (`choiceSlotGroupOrdinal`: "Daily Power (Mage)"). `generic` replaces the
+ * generic title in the result (the Overview's card type) without changing
+ * how siblings are counted.
  */
 /**
  * Whether `choice` is granted by a specific class feature, feat, racial
@@ -3299,7 +3318,8 @@ function sourcedTitle(
     siblings.length < 2
       ? undefined
       : siblings.findIndex(
-          ({ ruleOrdinal }) => ruleOrdinal === choice.ruleOrdinal,
+          (sibling) =>
+            choiceSlotGroupOrdinal(sibling) === choiceSlotGroupOrdinal(choice),
         ) + 1;
   if (base.named) {
     if (position === undefined) return base.title;
@@ -3316,7 +3336,7 @@ function sourcedTitle(
   const title = generic ?? base.title;
   const named = cleanSourceName(found.name);
   // A level-progression feature named for its slot ("Level 1 Mage Daily
-  // Powers") reads by what is left ("Daily Power 1 (Mage)").
+  // Powers") reads by what is left ("Daily Power (Mage)").
   const source = withoutTitleUsage(named, title);
   const numbered = position === undefined ? title : `${title} ${position}`;
   if (source === "") return numbered;

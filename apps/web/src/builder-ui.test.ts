@@ -2280,9 +2280,11 @@ describe("builder planning UI", () => {
       statement("select", { type: "Class Feature", number: "2" }, 0),
     ]);
     const entities = [
+      // Two separate feat slots (identical selects would be one pick of
+      // two, a repeated group with no flows).
       level(1, [
-        statement("select", { type: "Feat", number: "1" }, 0),
-        statement("select", { type: "Feat", number: "1" }, 1),
+        statement("select", { type: "Feat", number: "1", name: "Feat 1" }, 0),
+        statement("select", { type: "Feat", number: "1", name: "Feat 2" }, 1),
       ]),
       talent,
       twofold,
