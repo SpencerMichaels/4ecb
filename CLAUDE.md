@@ -519,11 +519,14 @@ separate header or level rail.
   from `sheet-model/src/power-card-header.ts`; feature notes (legacy
   `_CS_ShortDescription`, "@" hiding) from `sheet-model/src/feature-notes.ts`.
   A power's rider line keyed to a sibling of a resolved single class-feature
-  choice (`irrelevantFeatureClauseNames`, e.g. a Valor bard's "Virtue of
+  choice (`inactiveFeatureClauses`, e.g. a Valor bard's "Virtue of
   Cunning:") is marked `inactiveFeature` by `markInactiveFeatureClauses`; the
   sheet document drops it (`withoutInactiveFeatureClauses`), builder panel
-  cards show it muted and struck through with a "Needs <feature>" title; with
-  the choice still open nothing is marked.
+  cards show it muted and struck through with a "Needs <feature>" title;
+  while the choice is still open every option's line is marked
+  (`inactiveOpenChoice` names the choice; "Needs Virtue of Valor (no Bardic
+  Virtue chosen yet)"), and an unconverged evaluation, a house-rule provider
+  or pick, an illegal pick or an option owned some other way marks nothing.
   An augmentable power's versions (`_AugmentVersions`/`_AugmentParent`) are
   one card under the parent (D118, `sheet-model/src/augment-cards.ts`):
   version 0's card, then an "Augment N" section per further version (the

@@ -1924,7 +1924,10 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
     no Virtue chosen.
   - **Expect:** other Virtues' lines greyed and struck along every wrapped
     line, hover "Needs Virtue of Valor", the Cunning line normal; print
-    omits them; with no Virtue chosen every line is normal in both.
+    omits them; with no Virtue chosen every Virtue line is struck (hover
+    "Needs Virtue of Valor (no Bardic Virtue chosen yet)") and print has
+    none; choosing Valor un-strikes only Valor. Same two states for a
+    warlock's Eldritch Pact or a rogue's Rogue Tactics.
   - **Wrong if:** unreadable grey on the dark card paper, a struck active
     line, or struck lines in print.
 
