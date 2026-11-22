@@ -1946,6 +1946,16 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
   - **Wrong if:** "Active browser content profile" as the Move label, the
     long pack ID scrolling sideways at 140% zoom, muted unreadable text in
     dark mode.
+- [ ] **Settings section links.** Added 2026-11-22.
+  - **Where:** the missing-pack notice's "Open Game content settings" (Build
+    tab, sheet preview, the issue's Review); a campaign character missing
+    only its revision ("Open Campaign settings"); Details → Campaign's
+    "Settings → Campaigns" with none installed; typed
+    `#/settings?section=printed-sheet` and `?section=theme`; 140% zoom.
+  - **Expect:** Settings opens with that section's heading about 1rem below
+    the top (Campaigns, the last, fully in view), no focus ring; Esc or the
+    X returns to the page you came from; an unknown slug lands on plain
+    `#/settings` at the top.
 
 ## Decisions
 

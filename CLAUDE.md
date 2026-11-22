@@ -396,7 +396,7 @@ toolbar hint saying so (`sheet-edit-hint`; no on-card controls, which
 would cover the power cards' usage icons) and the
 toolbar Sections menu of sections
 (`SheetSectionsMenu.tsx`: hide/show and reorder) — D099, `?print=1` auto-opens the print
-dialog), `#/settings` (old `#/campaigns/join/…` invite links canonicalize to it). The interactive (non-print) View sheet is deferred to M6,
+dialog), `#/settings` (`?section=<slug>` scrolls to one section and focuses its heading: display, builder-equipment, power-cards, printed-sheet, importing-characters, backups-storage, game-content, campaigns, each the visible heading from `SETTINGS_SECTION_NAMES` in `routes.ts`, rendered by `SettingsSectionHeading.tsx`; an unknown slug canonicalizes to `#/settings`; missing-content fixes link to game-content, or campaigns for a missing campaign revision; old `#/campaigns/join/…` invite links canonicalize to it). The interactive (non-print) View sheet is deferred to M6,
 so the builder tab and library sheet action link to `?preview=1`. Each
 builder tab keeps its view state for the session (`view-state.tsx`: an
 in-memory store under nested `ViewStateScope`s per character, tab, Build

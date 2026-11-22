@@ -67,9 +67,12 @@ A player's Skald build plus owner reports, fixed as one batch:
   the profile from installed layers (and campaign revision), stored only on
   an exact digest match; `getPack` no longer caches "not found". The
   dead-end text is replaced by one player-terms message (`bound-content.ts`)
-  naming each pack's state and what to import, with "Open Settings" and
-  "Move to <content>", on the Build and Details tabs, the issue, the sheet
-  and print preview.
+  naming each pack's state and what to import, with "Open Game content
+  settings" (or "Open Campaign settings") and "Move to <content>", on the
+  Build and Details tabs, the issue, the sheet and print preview.
+- **Settings section links** (`23c21d63`): `#/settings?section=<slug>`
+  scrolls to a section and focuses its heading (8 slugs, one per visible
+  heading); missing-content fixes and the Campaign field's link use it.
 
 Needs a pack rebuild (`build-private-content.sh`) for the Insight correction
 and the Grants line. Visual checks: `docs/visual-review-checklist.md`
