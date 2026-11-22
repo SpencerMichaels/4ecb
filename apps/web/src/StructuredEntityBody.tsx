@@ -4,7 +4,7 @@ import { isUserFacingSpecific, type ContentEntity } from "@4ecb/content-domain";
 import { entityCardFields } from "@4ecb/sheet-model";
 
 import { contentSpecificValue } from "./builder-ui";
-import { namedClassFeatures } from "./detail-stack";
+import { namedClassFeatures, racialTraits } from "./detail-stack";
 import {
   CardFieldLines,
   EntityAliases,
@@ -164,12 +164,7 @@ function RaceBody({
   readonly entity: ContentEntity;
   readonly references: ReadonlyMap<string, ContentEntity>;
 }) {
-  const traits = (contentSpecificValue(entity, "Racial Traits") ?? "")
-    .split(",")
-    .flatMap((id) => {
-      const trait = references.get(normalized(id));
-      return trait === undefined ? [] : [traitOf(trait)];
-    });
+  const traits = racialTraits(entity, references).map(traitOf);
   // Size, speed, vision, height and weight are the card's subheader
   // (`EntitySubheader`); its body lines lead the body.
   const placement = entityCardFields(entity);

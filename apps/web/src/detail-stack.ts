@@ -77,11 +77,91 @@ function namedEntities(
   );
 }
 
+/** A race's `Racial Traits` (by id), as its card lists them. */
+export function racialTraits(
+  race: ContentEntity,
+  references: ReadonlyMap<string, ContentEntity>,
+): readonly ContentEntity[] {
+  return (contentSpecificValue(race, "Racial Traits") ?? "")
+    .split(",")
+    .flatMap((id) => {
+      const trait = references.get(normalized(id));
+      return trait === undefined ? [] : [trait];
+    });
+}
+
+/**
+ * The traits or features a race's or class's own card lists inside it
+ * (`StructuredEntityBody`), so the stack shows only what they offer (the
+ * Halfling's Second Chance, the Skald's Aura power), not their cards.
+ */
+function cardListedParts(
+  owner: ContentEntity,
+  references: ReadonlyMap<string, ContentEntity>,
+): readonly ContentEntity[] {
+  const type = normalized(owner.type);
+  if (type === "race") return racialTraits(owner, references);
+  if (type === "class" || type === "hybrid class")
+    return namedClassFeatures(owner, references);
+  return [];
+}
+
+/**
+ * The feats and powers a trait or feature listed in a race's or class's
+ * own card gives that race or class: what it grants, and the options of
+ * its power choices among named powers (a cleric's Channel Divinity:
+ * Divine Fortune or its alternate). A grant or choice for other classes
+ * only (Channel Divinity's Divine Mettle, "requires" Paladin) or one
+ * that waits on a later choice (a pact's boon) is left out; so are the
+ * powers it only names for display, which list other classes' powers and
+ * open power choices (a warpriest's level 1 daily options).
+ */
+function listedPartOffers(
+  owner: ContentEntity,
+  part: ContentEntity,
+  references: ReadonlyMap<string, ContentEntity>,
+): readonly ContentEntity[] {
+  const own = new Set(
+    [owner.id, contentSpecificValue(owner, "_ParentClass") ?? ""]
+      .map(normalized)
+      .filter(Boolean),
+  );
+  // No requirement, or one this race or class meets by itself.
+  const applies = (requires: string | undefined) =>
+    requires === undefined ||
+    requires
+      .split("|")
+      .map(normalized)
+      .some((id) => own.has(id));
+  const offered = (id: string) => {
+    const entity = references.get(normalized(id));
+    return entity !== undefined &&
+      ["feat", "power"].includes(normalized(entity.type))
+      ? [entity]
+      : [];
+  };
+  return part.rules.flatMap((rule) => {
+    if (!applies(grantAttribute(rule, "requires"))) return [];
+    const name = normalized(rule.name);
+    if (name === "grant") return offered(grantAttribute(rule, "name") ?? "");
+    if (
+      name !== "select" ||
+      normalized(grantAttribute(rule, "type") ?? "") !== "power"
+    )
+      return [];
+    // Only a choice among named powers, not a category ("$$CLASS,daily,1").
+    const ids = (grantAttribute(rule, "category") ?? "").split("|");
+    const options = ids.flatMap(offered);
+    return options.length === ids.length ? options : [];
+  });
+}
+
 /**
  * The parts an option is made of: a paragon path's or epic destiny's
  * features, a trait package's class features, a theme's level features, a
  * choice's sub-options (Elemental Manifestation → Firesoul…), a deity's
- * domains. Races and classes list their traits inside their own card.
+ * domains. Races and classes list their traits inside their own card
+ * (`cardListedParts`).
  */
 function partDetailEntities(
   owner: ContentEntity,
@@ -276,20 +356,39 @@ export function detailStackEntries(
     ownerPath: ContentEntity | undefined,
   ): void => {
     if (depth >= MAX_DETAIL_STACK_DEPTH) return;
-    const children = [
+    // What the traits or features a race's or class's own card lists offer
+    // (their powers) are the option's own benefits, at the level the trait
+    // or feature gives them.
+    const listed =
+      depth === 0
+        ? cardListedParts(owner, references).flatMap((part) => {
+            seen.add(normalized(part.id));
+            return listedPartOffers(owner, part, references).map((entity) => ({
+              entity,
+              granted: true as const,
+              from: part,
+            }));
+          })
+        : [];
+    const children: readonly {
+      readonly entity: ContentEntity;
+      readonly granted?: true;
+      readonly from?: ContentEntity;
+    }[] = [
       ...partDetailEntities(owner, references).map((entity) => ({ entity })),
       ...offeredDetailEntities(owner, references).map((entity) => ({
         entity,
         granted: true as const,
       })),
+      ...listed,
     ];
-    for (const child of children) {
+    for (const { from, ...child } of children) {
       const id = normalized(child.entity.id);
       if (seen.has(id)) continue;
       seen.add(id);
       // What a benefit offers comes with it, whatever its own level.
       const level =
-        depth === 0 ? grantedLevel(owner, child.entity) : ownerLevel;
+        depth === 0 ? grantedLevel(from ?? owner, child.entity) : ownerLevel;
       const path = depth === 0 ? (paths?.get(id) ?? undefined) : ownerPath;
       entries.push({
         ...child,

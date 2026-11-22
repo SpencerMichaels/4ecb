@@ -176,6 +176,113 @@ describe("detail stack", () => {
     expect(summary(race, references)).toEqual([]);
   });
 
+  it("shows the powers a race's traits and a class's features grant (Second Chance, Skald's Aura)", () => {
+    // As the content spells them: the trait names its power for display
+    // and grants it; the race lists its traits by id.
+    const secondChance = entity("ID_FMP_POWER_1452", "Power");
+    const trait = entity(
+      "ID_FMP_RACIAL_TRAIT_26",
+      "Racial Trait",
+      { Powers: "ID_FMP_POWER_1452", _DisplayPowers: "ID_FMP_POWER_1452" },
+      [["ID_FMP_POWER_1452"]],
+    );
+    const halfling = entity("ID_FMP_RACE_5", "Race", {
+      "Racial Traits": "ID_FMP_RACIAL_TRAIT_26",
+    });
+    const aura = entity("ID_FMP_POWER_15849", "Power", { Level: "1" });
+    const auraFeature = {
+      ...entity(
+        "ID_FMP_CLASS_FEATURE_4136",
+        "Class Feature",
+        { Level: "1", _DisplayPowers: "ID_FMP_POWER_15849" },
+        [["ID_FMP_POWER_15849"]],
+      ),
+      name: "Skald's Aura",
+    };
+    // A class lists its features by name.
+    const skald = entity("ID_FMP_CLASS_907", "Class", {
+      _PARSED_CLASS_FEATURE: "Skald's Aura",
+      _ParentClass: "ID_FMP_CLASS_104",
+    });
+    const references = index(
+      halfling,
+      trait,
+      secondChance,
+      skald,
+      auraFeature,
+      aura,
+    );
+    expect(summary(halfling, references)).toEqual([
+      "ID_FMP_POWER_1452 (granted)",
+    ]);
+    expect(summary(skald, references)).toEqual([
+      "ID_FMP_POWER_15849 (granted)",
+    ]);
+  });
+
+  it("keeps a listed feature's powers for other classes and open choices off the class's card", () => {
+    const fortune = entity("FORTUNE", "Power");
+    const fortuneAlternate = entity("FORTUNE_ALT", "Power");
+    const mettle = entity("METTLE", "Power");
+    const boon = entity("BOON", "Power");
+    const daily = entity("DAILY", "Power");
+    const channel = {
+      ...entity(
+        "CHANNEL",
+        "Class Feature",
+        { _DisplayPowers: "FORTUNE,METTLE,DAILY" },
+        [
+          ["METTLE", "ID_PALADIN"],
+          ["BOON", "ID_FEY_PACT"],
+        ],
+      ),
+      name: "Channel Divinity",
+    };
+    const select = (category: string, requires?: string): RuleStatement => ({
+      name: "select",
+      attributes: [
+        { name: "type", value: "Power" },
+        { name: "number", value: "1" },
+        { name: "Category", value: category },
+        ...(requires === undefined
+          ? []
+          : [{ name: "requires", value: requires }]),
+      ],
+      text: "",
+      children: [],
+      ordinal: channel.rules.length,
+    });
+    const withChoices = {
+      ...channel,
+      rules: [
+        ...channel.rules,
+        select("FORTUNE|FORTUNE_ALT", "ID_CLERIC"),
+        select("$$CLASS,daily,1"),
+      ],
+    };
+    const cleric = entity("ID_CLERIC", "Class", {
+      _PARSED_CLASS_FEATURE: "Channel Divinity",
+    });
+    const paladin = entity("ID_PALADIN", "Class", {
+      _PARSED_CLASS_FEATURE: "Channel Divinity",
+    });
+    const references = index(
+      cleric,
+      paladin,
+      withChoices,
+      fortune,
+      fortuneAlternate,
+      mettle,
+      boon,
+      daily,
+    );
+    expect(summary(cleric, references)).toEqual([
+      "FORTUNE (granted)",
+      "FORTUNE_ALT (granted)",
+    ]);
+    expect(summary(paladin, references)).toEqual(["METTLE (granted)"]);
+  });
+
   it("offers an item's conditionally granted powers, not associates", () => {
     const eyebite = entity("EYEBITE", "Power");
     const guard = entity("GUARD", "Associate");

@@ -245,6 +245,58 @@ describe("beast companion detail", () => {
   });
 });
 
+describe("race detail", () => {
+  it("lists its traits in its card and follows it with the power cards they grant", () => {
+    const power = entity("ID_FMP_POWER_1452", "Second Chance", "Power", {
+      "Power Usage": "Encounter",
+      "Action Type": "Immediate Interrupt",
+      Effect: "The attacker must reroll the attack and use the second roll.",
+    });
+    const trait = {
+      ...entity("ID_FMP_RACIAL_TRAIT_26", "Second Chance", "Racial Trait", {
+        "Short Description": "You have the second chance power",
+        Powers: power.id,
+        _DisplayPowers: power.id,
+      }),
+      rules: [
+        {
+          name: "grant",
+          attributes: [
+            { name: "name", value: power.id },
+            { name: "type", value: "Power" },
+          ],
+          text: "",
+          children: [],
+          ordinal: 0,
+        },
+      ],
+    };
+    const halfling = entity("ID_FMP_RACE_5", "Halfling", "Race", {
+      Size: "Small",
+      "Racial Traits": trait.id,
+    });
+    const markup = renderToStaticMarkup(
+      createElement(CandidateDetail, {
+        candidate: { ...candidate, definitionId: halfling.id },
+        entity: halfling,
+        byId: new Map(
+          [halfling, trait, power].map((item) => [item.id.toLowerCase(), item]),
+        ),
+      }),
+    );
+    const benefits = markup.slice(
+      markup.indexOf('aria-label="Halfling benefits"'),
+    );
+    expect(markup.indexOf("Racial traits")).toBeLessThan(
+      markup.indexOf('aria-label="Halfling benefits"'),
+    );
+    // The power's own card (D079), not the trait's again.
+    expect(benefits).toContain("print-card");
+    expect(benefits).toContain("The attacker must reroll the attack");
+    expect(benefits).not.toContain("reference-entity-card");
+  });
+});
+
 describe("option detail benefits", () => {
   it("follows a deity's card with its domains' cards", () => {
     const deity = entity(
