@@ -379,9 +379,13 @@ export interface SheetValue {
    * model's cards drop them.
    */
   readonly inactiveFeature?: string;
-  /** With `inactiveFeature`, when the choice that would grant it is still
-   *  open: that choice ("Bardic Virtue"). */
-  readonly inactiveOpenChoice?: string;
+  /** With `inactiveFeature`, when the choice that would grant it isn't
+   *  resolved: that choice ("Bardic Virtue"), still open or absent (the
+   *  character has neither it nor any option, e.g. a skald). */
+  readonly inactiveChoice?: {
+    readonly name: string;
+    readonly state: "open" | "absent";
+  };
 }
 
 /** A features-section row; choices made under it show on the row. */

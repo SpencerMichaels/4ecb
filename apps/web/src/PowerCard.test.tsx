@@ -56,7 +56,7 @@ describe("panel power card", () => {
               label: "Virtue of Valor",
               value: "Gain temporary hit points.",
               inactiveFeature: "Virtue of Valor",
-              inactiveOpenChoice: "Bardic Virtue",
+              inactiveChoice: { name: "Bardic Virtue", state: "open" },
             },
           ],
         },
@@ -69,6 +69,26 @@ describe("panel power card", () => {
     );
     expect(open).toContain(
       "(inactive: needs Virtue of Valor (no Bardic Virtue chosen yet))",
+    );
+    const absent = renderToStaticMarkup(
+      createElement(PowerCard, {
+        card: {
+          ...card,
+          fields: [
+            {
+              label: "Fey Pact",
+              value: "Teleport 1 square.",
+              inactiveFeature: "Fey Pact",
+              inactiveChoice: { name: "Eldritch Pact", state: "absent" },
+            },
+          ],
+        },
+        characterLevel: 1,
+        layout: "panel",
+      }),
+    );
+    expect(absent).toContain(
+      'title="Needs Fey Pact (an Eldritch Pact option)"',
     );
     expect(appStyles).toMatch(
       /\.print-card-rule-line\.is-inactive-feature \{[^}]*color: color-mix\(in srgb, var\(--card-ink\) 65%, var\(--card-paper\)\);[^}]*text-decoration: line-through;/,

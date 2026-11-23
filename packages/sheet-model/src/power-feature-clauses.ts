@@ -29,10 +29,35 @@ const classFeatureIndex = contentCache("feature-clauses", (content) => {
       else family.push(feature);
     }
   }
+  // Features that offer a single choice among their own options (Bardic
+  // Virtue's Category is its own ID): a character with neither the feature
+  // nor any option has none of those options.
+  const ownFamilies = features.flatMap((parent) =>
+    parent.rules.some(
+      (rule) =>
+        featureClauseKey(rule.name) === "select" &&
+        featureClauseKey(getAttribute(rule.attributes, "type") ?? "") ===
+          "class feature" &&
+        (getAttribute(rule.attributes, "number") ?? "1").trim() === "1" &&
+        featureClauseKey(getAttribute(rule.attributes, "Category") ?? "") ===
+          featureClauseKey(parent.id),
+    )
+      ? [
+          {
+            parent,
+            members: byCategory.get(featureClauseKey(parent.id)) ?? [],
+          },
+        ]
+      : [],
+  );
   return {
     definitions: definitions as ReadonlyMap<string, ContentEntity>,
     nameCounts: nameCounts as ReadonlyMap<string, number>,
     byCategory: byCategory as ReadonlyMap<string, readonly ContentEntity[]>,
+    ownFamilies: ownFamilies as readonly {
+      readonly parent: ContentEntity;
+      readonly members: readonly ContentEntity[];
+    }[],
   };
 });
 
@@ -40,9 +65,14 @@ const classFeatureIndex = contentCache("feature-clauses", (content) => {
 export interface InactiveFeatureClause {
   /** The feature the line needs ("Virtue of Valor"). */
   readonly feature: string;
-  /** The governing choice when it is still open ("Bardic Virtue"): every
-   *  option's line is inactive until the player picks one. */
-  readonly openChoice?: string;
+  /** The governing choice ("Bardic Virtue") when it isn't resolved: still
+   *  open (every option's line is inactive until the player picks one), or
+   *  absent (the character has neither the choice nor any option: a
+   *  skald, or another class's power). */
+  readonly choice?: {
+    readonly name: string;
+    readonly state: "open" | "absent";
+  };
 }
 
 /** Rider-line keys (`featureClauseKey` of the field label) to the feature
@@ -55,8 +85,9 @@ const STANDARD_POWER_LABEL =
 /**
  * The power-card rider lines keyed to a class feature the character
  * doesn't have, from its single class-feature choices (a bard's Virtue):
- * a resolved choice's unselected siblings, and every option of a choice
- * still open. Only proven cases: an unconverged evaluation, a house-rule
+ * a resolved choice's unselected siblings, every option of a choice still
+ * open, and every option of a feature's own choice the character has
+ * neither the feature nor any option of. Only proven cases: an unconverged evaluation, a house-rule
  * provider or pick, an illegal or unentitled pick, a family option owned
  * some other way, composite selectors and duplicate feature names mark
  * nothing. Do not use presentation-scoped candidate lists as the complete
@@ -68,11 +99,26 @@ export function inactiveFeatureClauses(
 ): InactiveFeatureClauses {
   const inactive = new Map<string, InactiveFeatureClause>();
   if (!evaluation.converged) return inactive;
-  const { definitions, nameCounts, byCategory } = classFeatureIndex(content);
+  const { definitions, nameCounts, byCategory, ownFamilies } =
+    classFeatureIndex(content);
   const occurrences = new Map(
     evaluation.occurrences.map((occurrence) => [occurrence.id, occurrence]),
   );
   const active = new Set(evaluation.activeDefinitionIds.map(featureClauseKey));
+  // A feature counts as owned by its record, or by an active definition of
+  // its name: a legacy CountsAsFeature/CountsAsPact element (a hybrid
+  // warlock's "Vestige Pact").
+  const activeNames = new Set(
+    evaluation.activeDefinitionIds.flatMap((id) => {
+      const definition = definitions.get(featureClauseKey(id));
+      return definition === undefined
+        ? []
+        : [featureClauseKey(definition.name)];
+    }),
+  );
+  const owns = (feature: ContentEntity) =>
+    active.has(featureClauseKey(feature.id)) ||
+    activeNames.has(featureClauseKey(feature.name));
   for (const choice of evaluation.choices) {
     if (featureClauseKey(choice.type) !== "class feature") continue;
     const provider = occurrences.get(choice.providerOccurrenceId);
@@ -118,9 +164,7 @@ export function inactiveFeatureClauses(
     );
     if (slots.length !== 1) continue;
     const family = byCategory.get(featureClauseKey(category)) ?? [];
-    const owned = family.filter((feature) =>
-      active.has(featureClauseKey(feature.id)),
-    );
+    const owned = family.filter((feature) => owns(feature));
     if (selected === undefined) {
       // An open choice: no option is the character's yet.
       if (owned.length !== 0) continue;
@@ -141,14 +185,29 @@ export function inactiveFeatureClauses(
     for (const feature of family) {
       const name = featureClauseKey(feature.name);
       if (STANDARD_POWER_LABEL.test(name)) continue;
-      if (
-        !active.has(featureClauseKey(feature.id)) &&
-        nameCounts.get(name) === 1
-      )
+      if (!owns(feature) && nameCounts.get(name) === 1)
         inactive.set(name, {
           feature: feature.name.trim(),
-          ...(selected === undefined ? { openChoice: parent.name.trim() } : {}),
+          ...(selected === undefined
+            ? { choice: { name: parent.name.trim(), state: "open" as const } }
+            : {}),
         });
+    }
+  }
+  for (const { parent, members } of ownFamilies) {
+    if (active.has(featureClauseKey(parent.id)) || members.some(owns)) continue;
+    for (const member of members) {
+      const name = featureClauseKey(member.name);
+      if (
+        STANDARD_POWER_LABEL.test(name) ||
+        nameCounts.get(name) !== 1 ||
+        inactive.has(name)
+      )
+        continue;
+      inactive.set(name, {
+        feature: member.name.trim(),
+        choice: { name: parent.name.trim(), state: "absent" },
+      });
     }
   }
   return inactive;
@@ -158,8 +217,8 @@ export function inactiveFeatureClauses(
  * Marks a card's rider lines keyed to a class feature the character
  * doesn't have (`inactiveFeatureClauses`, e.g. a bard with Virtue of
  * Valor's "Virtue of Cunning:" line, or every Virtue's line before the
- * bard picks one): `inactiveFeature` names the feature the line needs,
- * `inactiveOpenChoice` the open choice that would grant it. The printed
+ * bard picks one, or a skald's): `inactiveFeature` names the feature the
+ * line needs, `inactiveChoice` the unresolved choice that would grant it. The printed
  * sheet drops marked lines (`withoutInactiveFeatureClauses`); builder
  * panes show them struck through.
  */
@@ -170,7 +229,7 @@ export function markInactiveFeatureClauses<
   inactive: InactiveFeatureClauses,
 ): (Field & {
   readonly inactiveFeature?: string;
-  readonly inactiveOpenChoice?: string;
+  readonly inactiveChoice?: NonNullable<InactiveFeatureClause["choice"]>;
 })[] {
   if (inactive.size === 0) return [...fields];
   return fields.map((field) => {
@@ -180,9 +239,9 @@ export function markInactiveFeatureClauses<
       : {
           ...field,
           inactiveFeature: clause.feature,
-          ...(clause.openChoice === undefined
+          ...(clause.choice === undefined
             ? {}
-            : { inactiveOpenChoice: clause.openChoice }),
+            : { inactiveChoice: clause.choice }),
         };
   });
 }

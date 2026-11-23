@@ -44,12 +44,17 @@ export function cardField(
   )?.value;
 }
 
-/** What an inactive rider line needs: its feature, and the open choice
- *  that would grant it ("Virtue of Valor (no Bardic Virtue chosen yet)"). */
+/** What an inactive rider line needs: its feature, and the unresolved
+ *  choice that would grant it ("Virtue of Valor (no Bardic Virtue chosen
+ *  yet)", or for a character without that choice "Virtue of Valor (a
+ *  Bardic Virtue option)"). */
 function inactiveFeatureNote(field: SheetValue): string {
-  return field.inactiveOpenChoice === undefined
-    ? (field.inactiveFeature ?? "")
-    : `${field.inactiveFeature ?? ""} (no ${field.inactiveOpenChoice} chosen yet)`;
+  const feature = field.inactiveFeature ?? "";
+  const choice = field.inactiveChoice;
+  if (choice === undefined) return feature;
+  return choice.state === "open"
+    ? `${feature} (no ${choice.name} chosen yet)`
+    : `${feature} (${/^[aeiou]/i.test(choice.name) ? "an" : "a"} ${choice.name} option)`;
 }
 
 function PrintRuleLines({

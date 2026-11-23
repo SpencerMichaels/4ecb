@@ -163,8 +163,20 @@ describe("feature-gated power clauses", () => {
       choices: [open],
     };
     expect([...inactiveFeatureClauses(unchosen, content)]).toEqual([
-      ["option a", { feature: "Option A", openChoice: "Synthetic Choice" }],
-      ["option b", { feature: "Option B", openChoice: "Synthetic Choice" }],
+      [
+        "option a",
+        {
+          feature: "Option A",
+          choice: { name: "Synthetic Choice", state: "open" },
+        },
+      ],
+      [
+        "option b",
+        {
+          feature: "Option B",
+          choice: { name: "Synthetic Choice", state: "open" },
+        },
+      ],
     ]);
     for (const candidate of [
       { ...unchosen, converged: false },
@@ -179,6 +191,44 @@ describe("feature-gated power clauses", () => {
       },
     ])
       expect(inactiveFeatureClauses(candidate, content).size).toBe(0);
+  });
+  it("marks every option of a feature's choice the character has none of", () => {
+    // A skald (no Bardic Virtue), or another class's power.
+    const without: EvaluatedCharacter = {
+      ...evaluation,
+      occurrences: [],
+      activeDefinitionIds: [],
+      choices: [],
+    };
+    const absent = { name: "Synthetic Choice", state: "absent" };
+    expect([...inactiveFeatureClauses(without, content)]).toEqual([
+      ["option a", { feature: "Option A", choice: absent }],
+      ["option b", { feature: "Option B", choice: absent }],
+    ]);
+    for (const candidate of [
+      { ...without, converged: false },
+      // An option the character has some other way.
+      { ...without, activeDefinitionIds: [chosen.id] },
+      // The choice itself through an unproven path (a house rule).
+      { ...without, activeDefinitionIds: [parent.id] },
+    ])
+      expect(inactiveFeatureClauses(candidate, content).size).toBe(0);
+    // A legacy CountsAsFeature of an option's name (a hybrid's "Vestige
+    // Pact") owns it.
+    expect(
+      inactiveFeatureClauses({ ...without, activeDefinitionIds: ["COUNTS"] }, [
+        ...content,
+        { ...feature("COUNTS", "Option A"), type: "CountsAsFeature" },
+      ]).size,
+    ).toBe(0);
+    // Only a feature's own option family (Category its own ID).
+    expect(
+      inactiveFeatureClauses(without, [
+        { ...parent, id: "PARENT_ELSEWHERE" },
+        chosen,
+        other,
+      ]).size,
+    ).toBe(0);
   });
   it("retains multi-choice/composite families and ambiguous duplicate feature names", () => {
     for (const attributes of [
@@ -349,13 +399,13 @@ describe("feature-gated power clauses", () => {
         label: "Option A",
         value: "Mine.",
         inactiveFeature: "Option A",
-        inactiveOpenChoice: "Synthetic Choice",
+        inactiveChoice: { name: "Synthetic Choice", state: "open" },
       },
       {
         label: "Option B",
         value: "Other.",
         inactiveFeature: "Option B",
-        inactiveOpenChoice: "Synthetic Choice",
+        inactiveChoice: { name: "Synthetic Choice", state: "open" },
       },
     ]);
   });
