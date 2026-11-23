@@ -767,6 +767,7 @@
 
 .power-value-abbreviation {
   cursor: help;
+  white-space: nowrap;
   text-decoration: underline dotted;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;

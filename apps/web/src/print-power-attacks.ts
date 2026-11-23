@@ -159,7 +159,7 @@ export function groupedPrintRules(
       )?.target;
       const normalized = (value: string) =>
         value
-          .replace(/\s*\([+-]\d+\)/g, "")
+          .replace(/\s*\([+-]?\d+\)/g, "")
           .trim()
           .replace(/\s+/g, " ")
           .toLocaleLowerCase();

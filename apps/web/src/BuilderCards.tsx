@@ -184,6 +184,7 @@ export function evaluatedBuilderCardSettings(
       ),
       cardFor: createSheetPowerCardFinder({ ...evaluation, powers }, entities, {
         resolveAbilityChoices: preferences.resolveAbilityChoices,
+        compactAbilityValues: preferences.abbreviateAbilityValues,
         proficientEquipmentOnly: preferences.proficientEquipmentOnly,
         holdings: mentionHoldings(input.inventory),
       }),
@@ -233,6 +234,7 @@ export function evaluatedBuilderCardSettings(
       evaluation,
       entities,
       preferences.resolveAbilityChoices,
+      preferences.abbreviateAbilityValues,
     ));
   return {
     ...(paragonPathId === undefined ? {} : { paragonPathId }),

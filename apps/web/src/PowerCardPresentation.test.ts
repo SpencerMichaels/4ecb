@@ -23,22 +23,21 @@ describe("power card text presentation", () => {
     );
   });
 
-  it("renders compact ability tooltips without changing half-level text", () => {
+  it("adds a tooltip to the sheet model's compact values, text unchanged", () => {
     const rendered = markup(
-      "2[W] + Charisma modifier (+4) damage and half your level (+3) more.",
+      "2[W] + CHA (4) damage, STR (-1) or DEX (3), and ½ level (5) more.",
     );
     expect(rendered).toContain(
-      '<abbr class="power-value-abbreviation" title="Charisma modifier">4</abbr>',
+      '2[W] + <abbr class="power-value-abbreviation" title="Charisma modifier">CHA (4)</abbr> damage',
     );
-    expect(rendered).toContain("half your level (+3)");
-    expect(rendered).not.toContain("Charisma modifier (+4)");
-    expect(rendered).not.toContain("+ +4");
-    expect(rendered).toContain("2[W] + <abbr");
-    expect(markup("Your Charisma modifier (+4) applies.")).toContain(
-      'title="Charisma modifier">+4</abbr> applies.',
+    expect(rendered).toContain(
+      '<abbr class="power-value-abbreviation" title="Strength modifier">STR (-1)</abbr> or <abbr class="power-value-abbreviation" title="Dexterity modifier">DEX (3)</abbr>',
     );
-    expect(renderPowerText("Charisma modifier (+4)", false)).toBe(
-      "Charisma modifier (+4)",
+    expect(rendered).toContain(
+      '<abbr class="power-value-abbreviation" title="One-half your level">½ level (5)</abbr> more.',
     );
+    // An authored abbreviation without a value is left alone.
+    expect(markup("CHA vs. Will")).toBe("CHA vs. Will");
+    expect(renderPowerText("CHA (4)", false)).toBe("CHA (4)");
   });
 });

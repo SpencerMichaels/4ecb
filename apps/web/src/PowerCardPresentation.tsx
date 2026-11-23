@@ -4,7 +4,8 @@ import { ABILITY_ABBREVIATIONS } from "./ability-abbreviations";
 
 /**
  * Display-only transforms for power rules text on cards: ability-name
- * abbreviation and compact ability values. Calculations stay in the rules engine and sheet model.
+ * abbreviation and tooltips on compact ability values. Calculations stay in
+ * the rules engine and sheet model.
  */
 
 export function abbreviatePowerAbilities(value: string): string {
@@ -18,38 +19,47 @@ export function abbreviatePowerAbilities(value: string): string {
   );
 }
 
-const ABILITY_VALUE_PATTERN =
-  /\b(?:your\s+)?(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)\s+modifier\s+\(([+-]\d+)\)|\b(Strength|Constitution|Dexterity|Intelligence|Wisdom|Charisma)\s+\(([+-]\d+)\)(?=\s+vs\.?\s)/giu;
+/** The compact values the sheet model writes into power text ("CHA (4)",
+ *  "STR (-1)", "½ level (5)"); the renderer only adds their tooltip. */
+const COMPACT_VALUE_PATTERN =
+  /\b(STR|CON|DEX|INT|WIS|CHA) \((-?\d+)\)|½ level \((\d+)\)/gu;
 
+const ABILITY_NAMES: ReadonlyMap<string, string> = new Map(
+  ABILITY_ABBREVIATIONS.map(([ability, abbreviation]) => [
+    abbreviation,
+    ability,
+  ]),
+);
+
+/**
+ * Underlines each compact value in sheet-model power text with a tooltip
+ * naming what it is ("Charisma modifier"). The text itself, numbers
+ * included, is the sheet model's.
+ */
 export function renderPowerText(
   value: string,
   abbreviateAbilityValues: boolean,
 ): ReactNode {
   if (!abbreviateAbilityValues) return value;
-  const matches = [...value.matchAll(ABILITY_VALUE_PATTERN)];
+  const matches = [...value.matchAll(COMPACT_VALUE_PATTERN)];
   if (matches.length === 0) return value;
   const nodes: ReactNode[] = [];
   let cursor = 0;
   for (const [index, match] of matches.entries()) {
     const start = match.index;
-    const ability = match[1] ?? match[3] ?? "Ability";
-    const modifier = match[2] ?? match[4] ?? "";
-    const preceding = value.slice(cursor, start);
-    const followsAddition = /\+\s*$/u.test(preceding);
-    const displayedPreceding =
-      followsAddition && modifier.startsWith("-")
-        ? preceding.replace(/\+\s*$/u, "- ")
-        : preceding;
-    const displayedModifier =
-      followsAddition && /^[+-]/u.test(modifier) ? modifier.slice(1) : modifier;
-    if (displayedPreceding.length > 0) nodes.push(displayedPreceding);
+    const abbreviation = match[1];
+    const title =
+      abbreviation === undefined
+        ? "One-half your level"
+        : `${ABILITY_NAMES.get(abbreviation) ?? abbreviation} modifier`;
+    if (start > cursor) nodes.push(value.slice(cursor, start));
     nodes.push(
       <abbr
         className="power-value-abbreviation"
         key={`${start}-${index}`}
-        title={`${ability} modifier`}
+        title={title}
       >
-        {displayedModifier}
+        {match[0]}
       </abbr>,
     );
     cursor = start + match[0].length;

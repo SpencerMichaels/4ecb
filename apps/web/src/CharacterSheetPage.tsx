@@ -84,6 +84,11 @@ import { sheetCardLabel } from "./sheet-edit-labels";
 
 const characters = new CharacterRepository();
 
+/** Whether the printed sheet follows the compact ability-value display
+ *  preference ("2d6 + CHA (4)"); off, it keeps the legacy wording
+ *  ("2d6 + your Charisma modifier (+4)"). */
+const PRINT_COMPACT_ABILITY_VALUES = true;
+
 /** Each holding's `showPowerCard` flag: whether it prints an item card. */
 const holdingCardFlags = (record: CharacterRecord | undefined) =>
   new Map(
@@ -335,6 +340,8 @@ export function CharacterSheetPage({
       countCoinWeight,
       hideInapplicableItemProperties,
       resolveAbilityChoices,
+      compactAbilityValues:
+        abbreviateAbilityValues && PRINT_COMPACT_ABILITY_VALUES,
       proficientEquipmentOnly,
       inventoryCategory: (
         elements: Parameters<typeof inventoryCategory>[0]["elements"],
@@ -359,6 +366,7 @@ export function CharacterSheetPage({
     evaluation,
     exactProfile,
     resolveAbilityChoices,
+    abbreviateAbilityValues,
     proficientEquipmentOnly,
     countCoinWeight,
     hideInapplicableItemProperties,

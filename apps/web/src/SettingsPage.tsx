@@ -634,7 +634,7 @@ export function SettingsPage({
                 checked={abbreviateAbilityValues}
                 onChange={onAbbreviateAbilityValuesChange}
                 label="Show ability values compactly in calculated power details"
-                help="On builder and on-screen sheet power cards, show “Charisma modifier (+4)” as an underlined “+4” whose tooltip names the ability. Printed cards keep the full wording."
+                help="On power cards, show “2d6 + your Charisma modifier” as “2d6 + CHA (4)”, underlined on screen with a tooltip naming the ability. Turn off for the full wording, “your Charisma modifier (+4)”."
               />
             </div>
           </section>

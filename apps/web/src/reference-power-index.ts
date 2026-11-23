@@ -11,7 +11,7 @@ const ordinal = (name: string) =>
   ]).get(name.split(" ")[0]!);
 const compact = (value: string) =>
   abbreviatePowerAbilities(value)
-    .replace(/\s*\([+-]\d+\)/g, "")
+    .replace(/\s*\([+-]?\d+\)/g, "")
     .replace(/\bFortitude\b/gi, "Fort")
     .replace(/\bReflex\b/gi, "Ref")
     .replace(/\bvs\.\s*/gi, "vs ")

@@ -626,6 +626,12 @@ export interface SheetModelOptions {
   readonly countCoinWeight?: boolean;
   readonly resolveAbilityChoices?: boolean;
   /**
+   * Show the ability modifiers and half levels power text names compactly
+   * ("2d6 + CHA (4)") instead of the legacy annotation ("2d6 + your
+   * Charisma modifier (+4)"). Off by default here.
+   */
+  readonly compactAbilityValues?: boolean;
+  /**
    * Hide implement-power variants for items the character is not proficient
    * with as implements (D081). Legacy lists every owned weapon and implement;
    * defaults to true.
@@ -1214,11 +1220,51 @@ function isAbilityChoice(text: string, start: number, length: number): boolean {
   );
 }
 
+/** How the personalizer shows the ability modifiers and half levels it
+ *  annotates. */
+interface PowerTextPresentation {
+  readonly resolveAbilityChoices: boolean;
+  /**
+   * The compact form: "your Charisma modifier" reads "CHA (4)", after the
+   * authored operator ("2d6 + CHA (-1)"); only a negative value shows a
+   * sign. Off, the legacy builder's annotation: "your Charisma modifier
+   * (+4)".
+   */
+  readonly compactAbilityValues: boolean;
+}
+
+/** Whether the compact form also shows a half level as "½ level (5)"
+ *  (otherwise it keeps the legacy "one-half your level (+5)"). */
+const COMPACT_HALF_LEVEL = true;
+
+const ABILITY_ABBREVIATIONS: Readonly<Record<string, string>> = {
+  strength: "STR",
+  constitution: "CON",
+  dexterity: "DEX",
+  intelligence: "INT",
+  wisdom: "WIS",
+  charisma: "CHA",
+};
+
+/** The compact token for an ability's modifier: "CHA (4)", "STR (-1)". */
+function compactAbilityValue(ability: string, value: number): string {
+  return `${ABILITY_ABBREVIATIONS[ability.toLocaleLowerCase()] ?? ability} (${value})`;
+}
+
+const COMPACT_ABILITY_MODIFIER_PATTERN = new RegExp(
+  `\\b(?:your\\s+)?(${ABILITY_PATTERN})\\s+modifier\\b(?!\\s*\\([+-]?\\d+\\))`,
+  "gi",
+);
+const COMPACT_ABILITY_OPTION_PATTERN = new RegExp(
+  `\\b(?:your\\s+)?(${ABILITY_PATTERN})(?:\\s+modifier\\b)?`,
+  "gi",
+);
+
 function personalizePowerText(
   text: string,
   level: number,
   abilities: AbilityPresentationContext,
-  resolveAbilityChoices: boolean,
+  { resolveAbilityChoices, compactAbilityValues }: PowerTextPresentation,
 ): string {
   const chooseAbility = (
     list: string,
@@ -1267,6 +1313,22 @@ function personalizePowerText(
       ? undefined
       : { name: best.name, value: best.value ?? 0 };
   };
+  const chosenModifier = (chosen: { name: string; value: number }) =>
+    compactAbilityValues
+      ? compactAbilityValue(chosen.name, chosen.value)
+      : `${chosen.name} modifier (${signed(chosen.value)})`;
+  // Compact, an unresolved choice shows each option's value ("your
+  // Strength or Dexterity modifier": "STR (3) or DEX (4)"), naming no pick.
+  const eachModifier = (match: string) =>
+    match.replace(
+      COMPACT_ABILITY_OPTION_PATTERN,
+      (option: string, ability: string) => {
+        const value = abilities.modifier(`${ability} modifier`);
+        return value === undefined
+          ? option
+          : compactAbilityValue(ability, value);
+      },
+    );
   const resolvedChoices = resolveAbilityChoices
     ? text
         .replace(ABILITY_ATTACK_OPTION_LIST_PATTERN, (match) => {
@@ -1283,34 +1345,48 @@ function personalizePowerText(
         })
         .replace(ABILITY_MODIFIER_OPTIONS_PATTERN, (match, list: string) => {
           const chosen = chooseAbility(list);
-          return chosen === undefined
-            ? match
-            : `${chosen.name} modifier (${signed(chosen.value)})`;
+          return chosen === undefined ? match : chosenModifier(chosen);
         })
         .replace(ABILITY_CHOICE_MODIFIER_PATTERN, (match, list: string) => {
           const chosen = chooseAbility(list);
-          return chosen === undefined
-            ? match
-            : `${chosen.name} modifier (${signed(chosen.value)})`;
+          return chosen === undefined ? match : chosenModifier(chosen);
         })
         .replace(ABILITY_CHOICE_ATTACK_PATTERN, (match, list: string) => {
           const chosen = chooseAbility(list);
           return chosen === undefined
             ? match
-            : `${chosen.name} (${signed(chosen.value)})`;
+            : compactAbilityValues
+              ? compactAbilityValue(chosen.name, chosen.value)
+              : `${chosen.name} (${signed(chosen.value)})`;
         })
-    : text;
-  const withAbilities = resolvedChoices.replace(
-    ABILITY_MODIFIER_PATTERN,
-    (match: string, ability: string, offset: number) => {
-      if (isAbilityChoice(resolvedChoices, offset, match.length)) return match;
-      const value = abilities.modifier(`${ability} modifier`);
-      return value === undefined ? match : `${match} (${signed(value)})`;
-    },
-  );
-  return withAbilities.replace(
-    HALF_LEVEL_PATTERN,
-    (match) => `${match} (${signed(halfLevel(level))})`,
+    : compactAbilityValues
+      ? text
+          .replace(ABILITY_MODIFIER_OPTIONS_PATTERN, eachModifier)
+          .replace(ABILITY_CHOICE_MODIFIER_PATTERN, eachModifier)
+      : text;
+  const withAbilities = compactAbilityValues
+    ? resolvedChoices.replace(
+        COMPACT_ABILITY_MODIFIER_PATTERN,
+        (match: string, ability: string) => {
+          const value = abilities.modifier(`${ability} modifier`);
+          return value === undefined
+            ? match
+            : compactAbilityValue(ability, value);
+        },
+      )
+    : resolvedChoices.replace(
+        ABILITY_MODIFIER_PATTERN,
+        (match: string, ability: string, offset: number) => {
+          if (isAbilityChoice(resolvedChoices, offset, match.length))
+            return match;
+          const value = abilities.modifier(`${ability} modifier`);
+          return value === undefined ? match : `${match} (${signed(value)})`;
+        },
+      );
+  return withAbilities.replace(HALF_LEVEL_PATTERN, (match) =>
+    compactAbilityValues && COMPACT_HALF_LEVEL
+      ? `½ level (${halfLevel(level)})`
+      : `${match} (${signed(halfLevel(level))})`,
   );
 }
 
@@ -1322,6 +1398,7 @@ export function createEvaluatedPowerTextPersonalizer(
   evaluation: EvaluatedCharacter,
   content: readonly ContentEntity[],
   resolveAbilityChoices: boolean,
+  compactAbilityValues = false,
 ): (text: string) => string {
   const entities = entityMap(content);
   const activeEntities = evaluation.occurrences.flatMap((occurrence) => {
@@ -1340,12 +1417,10 @@ export function createEvaluatedPowerTextPersonalizer(
     keyAbilities: classKeyAbilities(preferredClassEntity(activeEntities)),
   };
   return (text) =>
-    personalizePowerText(
-      text,
-      evaluation.level,
-      abilities,
+    personalizePowerText(text, evaluation.level, abilities, {
       resolveAbilityChoices,
-    );
+      compactAbilityValues,
+    });
 }
 
 /** A power card's label for one of its rows: the holding's name (an
@@ -1721,7 +1796,7 @@ export function createSheetPowerCardFinder(
   content: readonly ContentEntity[],
   options: Pick<
     SheetModelOptions,
-    "resolveAbilityChoices" | "proficientEquipmentOnly"
+    "resolveAbilityChoices" | "compactAbilityValues" | "proficientEquipmentOnly"
   > & {
     /** The character's holdings, for its equipped items' lines on the
      *  powers they name (D126). */
@@ -1735,6 +1810,7 @@ export function createSheetPowerCardFinder(
     evaluation,
     content,
     options.resolveAbilityChoices === true,
+    options.compactAbilityValues === true,
   );
   const inactiveClauses = inactiveFeatureClauses(evaluation, content);
   const contentById = entityMap(content);
@@ -1944,7 +2020,10 @@ function legacyPowerTextPersonalizer(
         },
         keyAbilities,
       },
-      options.resolveAbilityChoices === true,
+      {
+        resolveAbilityChoices: options.resolveAbilityChoices === true,
+        compactAbilityValues: options.compactAbilityValues === true,
+      },
     );
 }
 
@@ -2484,6 +2563,7 @@ export function buildEvaluatedSheetModel(
     evaluation,
     content,
     options.resolveAbilityChoices === true,
+    options.compactAbilityValues === true,
   );
   const identityDetails: Record<string, string> = {
     ...detailsWithLegacyTextStrings(snapshot.details, build.textStrings),
@@ -2717,6 +2797,7 @@ export function buildEvaluatedSheetModel(
     evaluation,
     content,
     options.resolveAbilityChoices === true,
+    options.compactAbilityValues === true,
   );
   const summonCards: SheetCreatureCard[] = evaluation.powers.flatMap(
     (power) => {
