@@ -518,15 +518,19 @@ separate header or level rail.
   A card's class block, Spellbook subtitle and monk movement technique come
   from `sheet-model/src/power-card-header.ts`; feature notes (legacy
   `_CS_ShortDescription`, "@" hiding) from `sheet-model/src/feature-notes.ts`.
-  A power's rider line keyed to a sibling of a resolved single class-feature
-  choice (`inactiveFeatureClauses`, e.g. a Valor bard's "Virtue of
-  Cunning:") is marked `inactiveFeature` by `markInactiveFeatureClauses`; the
-  sheet document drops it (`withoutInactiveFeatureClauses`), builder panel
-  cards show it muted and struck through with a "Needs <feature>" title;
-  while the choice is still open every option's line is marked
-  (`inactiveOpenChoice` names the choice; "Needs Virtue of Valor (no Bardic
-  Virtue chosen yet)"), and an unconverged evaluation, a house-rule provider
-  or pick, an illegal pick or an option owned some other way marks nothing.
+  A power's rider line keyed to a class-feature option the character doesn't
+  have is marked `inactiveFeature` (sheet-model
+  `inactiveFeatureClauses`/`markInactiveFeatureClauses`): a resolved single
+  choice's unselected siblings, every option while that choice is open, and
+  every option of a feature's own choice (its Category is its own ID) when
+  the character has neither the feature nor any option (a skald's Virtue
+  lines; `inactiveChoice` names the choice and its state). An option counts
+  as owned by its record or an active definition of its name (a legacy
+  CountsAsFeature/CountsAsPact); an unconverged evaluation marks nothing.
+  The sheet document drops marked lines (`withoutInactiveFeatureClauses`);
+  builder panel cards show them muted and struck through, with a "Needs
+  <feature>" tooltip naming an open ("no Bardic Virtue chosen yet") or
+  absent ("a Bardic Virtue option") choice.
   An augmentable power's versions (`_AugmentVersions`/`_AugmentParent`) are
   one card under the parent (D118, `sheet-model/src/augment-cards.ts`):
   version 0's card, then an "Augment N" section per further version (the

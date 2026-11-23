@@ -1927,7 +1927,12 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
     omits them; with no Virtue chosen every Virtue line is struck (hover
     "Needs Virtue of Valor (no Bardic Virtue chosen yet)") and print has
     none; choosing Valor un-strikes only Valor. Same two states for a
-    warlock's Eldritch Pact or a rogue's Rogue Tactics.
+    warlock's Eldritch Pact or a rogue's Rogue Tactics. The Skald save's
+    Blunder candidate strikes all three Virtues ("Needs Virtue of Cunning
+    (a Bardic Virtue option)"); Raleigh's Sudden Scales "Dragon Magic:" and
+    Valria's Lightning Strike "Storm Magic:" are struck and absent in print;
+    DV's Clarion Call "Vestige Pact:" and Beatrix's "Fey Pact:" lines stay
+    normal.
   - **Wrong if:** unreadable grey on the dark card paper, a struck active
     line, or struck lines in print.
 - [ ] **Characters from another browser.** Added 2026-11-22.

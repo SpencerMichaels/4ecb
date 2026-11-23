@@ -58,7 +58,11 @@ A player's Skald build plus owner reports, fixed as one batch:
   the choice still open every option's line is marked (owner: never imply
   an unchosen feature is active), so print drops them all; an unconverged
   evaluation, house rule, illegal pick or an option owned another way marks
-  nothing.
+  nothing. A character with neither the feature nor any option (a Skald,
+  Raleigh's Elementalist, Valria's hybrid sorcerer) has every option's line
+  marked too (`e58e41d4`); a legacy CountsAsFeature/CountsAsPact of the
+  option's name (hybrid "(Hybrid)" variants, Pact Initiate, Hexblade) counts
+  as owning it.
 
 - **Characters moved between browsers** (`bd9081a6`, `b79c0ee7`): a bound
   profile pack exists only in the browser that composed it, so every
