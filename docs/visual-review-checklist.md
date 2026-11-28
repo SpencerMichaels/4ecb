@@ -1935,6 +1935,19 @@ line and the Hybrid Sentinel Insight correction are stored at pack build).
     normal.
   - **Wrong if:** unreadable grey on the dark card paper, a struck active
     line, or struck lines in print.
+- [ ] **Inline ability values (D066 amendment).** Added 2026-11-27.
+  - **Where:** Hu Sheng-Ming Level 8 and Fei Zhu: a Build-tab power
+    candidate, a power with a Strength-or-Dexterity choice (Settings
+    best-ability on and off), a half-level temporary-hit-point power, a
+    character with a negative modifier, `?preview=1`; Settings compact
+    option off; dark mode; 140% zoom.
+  - **Expect:** "1[W] + WIS (5) damage", the whole "WIS (5)" underlined
+    with hover "Wisdom modifier"; best-ability on one token, off "STR (n) or
+    DEX (n)"; "½ level (5) + CHA (6)"; "5 + CHA (-1)"; print shows the same
+    text without underline and no card continues or shrinks more than
+    before; compact off restores "your Charisma modifier (+4)".
+  - **Wrong if:** a lone "+5", "+ +", "WIS" and "(5)" on separate lines in
+    a panel, or an invisible underline in dark mode.
 - [ ] **Characters from another browser.** Added 2026-11-22.
   - **Where:** localhost with `local-wotc-corrected-c8a54605fcbc.4ecp`
     installed: open the Skald save (twice). Then, in a fresh browser profile

@@ -1683,7 +1683,15 @@ replaces a fully annotated ability phrase with its underlined signed value and
 an identifying tooltip. The other replaces `[W]` expressions with the selected
 variant's authoritative weapon dice. Browser View uses the same interaction.
 Print keeps full ability wording and authored `[W]` prose because tooltips and a
-single interactive selection do not survive on paper. Instead, one printed
+single interactive selection do not survive on paper. (Amended 2026-11-27,
+owner, `99a0707e`: with the "Show ability values compactly" setting on, the
+default, sheet-model power text writes a named modifier as "CHA (4)" and a
+half level as "½ level (5)" on every surface, print included, since the
+abbreviation plus its value reads without a tooltip: "2d6 + CHA (4)", "CHA
+(4)" alone, the authored operator kept, a sign only on a negative value
+("INT (-1)"), an unresolved choice as "STR (3) or DEX (4)". Screen cards add
+an underlined tooltip naming the ability; off keeps "your Charisma modifier
+(+4)". `[W]` prose on print is unchanged.) Instead, one printed
 power card lists each compatible owned weapon once near the bottom of its body.
 Every table form orders equipped main hand first, then equipped off hand,
 then other equipped weapons/implements, then inventory alternatives. Sorting

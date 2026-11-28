@@ -90,6 +90,11 @@ A player's Skald build plus owner reports, fixed as one batch:
   Revelation) are one group via `EvaluatedChoice.repeatsRuleOrdinal`
   (cache `evaluated-character-v132`), titled without "1"/"2".
 
+- **Inline values as "CHA (4)"** (D066 amendment, `99a0707e`, 2026-11-27):
+  with "Show ability values compactly" on, power text on every surface,
+  print included, reads "2d6 + CHA (4)", "CHA (4)", "STR (3) or DEX (4)",
+  "½ level (5)"; screen cards keep an underlined tooltip. All 599 changed
+  sample print cards got shorter (~29 characters), none grew.
 - **Only-option choices** (D129; `b876525f`, `3f123a3f`): a select whose
   ID-only category fixes exactly `number` candidates is, when required,
   filled at evaluation like a rule default (unsaved; Sentinel Wolf/Bear
